@@ -72,6 +72,12 @@ pub struct RepoList {
 pub struct RepoEntry {
     pub id: u32,
     pub index: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub short_desc: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub index_mod: Option<String>,
 }
 
 impl RepoList {
@@ -99,8 +105,32 @@ impl RepoList {
 
     pub fn add(&mut self, index: String) -> u32 {
         let id = self.next_id();
-        self.repos.push(RepoEntry { id, index });
+        self.repos.push(RepoEntry {
+            id,
+            index,
+            name: None,
+            short_desc: None,
+            index_mod: None,
+        });
         id
+    }
+
+    pub fn update_metadata(
+        &mut self,
+        id: u32,
+        name: Option<String>,
+        short_desc: Option<String>,
+        index_mod: Option<String>,
+    ) {
+        if let Some(entry) = self.repos.iter_mut().find(|r| r.id == id) {
+            if name.is_some() {
+                entry.name = name;
+            }
+            if short_desc.is_some() {
+                entry.short_desc = short_desc;
+            }
+            entry.index_mod = index_mod;
+        }
     }
 
     pub fn find_by_index(&self, index: &str) -> Option<u32> {
