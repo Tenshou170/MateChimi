@@ -104,7 +104,6 @@ notification:
   saved_localize_dump: "Na-save sa localize_dump.json"
   saved_meta_dump: "Na-save bilang meta_dump"
   freeform_window_disabled_landscape: "Na-disable ang freeform window dahil aktibo ang landscape mode."
-  free_camera_unavailable_live: "Hindi available ang Free Camera sa concert na ito dahil sa kilalang isyu."
   config_reloaded: "Na-reload ang config."
   config_saved: "Na-save ang config."
   recommended_ui_scale_applied: "Nilapat ang recommended na UI scale"
@@ -305,7 +304,6 @@ config_editor:
   live_vocals_swap_all_songs: "Lahat ng Kanta"
   live_vocals_swap_concert: "Kanta"
   live_vocals_swap_character_n: "Karakter %{index}"
-  free_camera: "Free Camera"
   homescreen_bgseason: "Panahon ng Homescreen Background"
   disable_skill_name_translation: "I-disable ang pag-translate ng mga skill name"
   hide_ingame_ui_hotkey: "I-enable ang hotkey ng pagtago ng game UI"
@@ -551,128 +549,3 @@ key_names:
   plus: "Plus"
   equals: "Equal"
   unknown: "Key %{code}"
-free_camera:
-  enable: "Paganahin ang Free Camera"
-  settings_title: "Mga Setting ng Free Camera"
-  section_general: "\ue8b8 Pangkalahatan"
-  section_live: "\ue029 Concert"
-  section_race: "\ue153 Karera"
-  section_keybinds: "\ue312 Mga Keybind"
-  remove_camera_effects: "Tanggalin ang camera effects"
-  live_remove_screen_effects: "Tanggalin ang screen effects"
-  live_disable_character_teleport: "I-disable ang pag-teleport sa character"
-  live_force_all_characters_visible: "Palaging ipakita ang lahat ng mga character"
-  show_overlay: "Ipakita ang switch overlay"
-  touch_controls_toggle: "\ue429 Freecam"
-  android_controls_button: "Mga kontrol sa touch"
-  touch_sensitivity: "Touch sensitivity sa pag-ikot ng camera"
-  lookaround_mode: "Mode ng pagtingin"
-  gyro_sensitivity: "Sensitivity ng gyroscope"
-  gyro_deadzone: "Deadzone ng gyroscope"
-  accelero_sensitivity: "Sensitivity ng accelerometer"
-  accelero_deadzone: "Deadzone ng accelerometer"
-  selfie_use_head_transform: "Gamitin ang selfie stick sa mode na \"Sundan ang Character\""
-  mode: "Mode"
-  mode_free: "Free Move"
-  mode_first_person: "First Person"
-  mode_selfie_stick: "Sundan ang Character"
-  live_move_step: "Bilis ng galaw sa Live"
-  race_move_step: "Bilis ng galaw sa Karera"
-  look_step: "Bilis ng tingin"
-  mouse_speed: "Bilis ng mouse"
-  live_fov: "FOV sa Concert"
-  race_fov: "FOV sa Karera"
-  gamepad_deadzone: "Deadzone ng Gamepad"
-  gamepad_move_speed: "Bilis ng galaw sa Gamepad"
-  gamepad_look_speed: "Bilis ng tingin sa Gamepad"
-  live_target_position: "Posisyon ng target sa Live"
-  live_target_part: "Bahagi ng target sa Live"
-  live_selfie_horizontal_stabilization: "Dead zone sa pahalang na pagsubaybay sa Live"
-  live_selfie_vertical_stabilization: "Dead zone sa patayong pagsubaybay sa Live"
-  live_follow_offset: "Offset sa pagsundan sa Live"
-  live_follow_lookat_offset: "Offset sa pagtingin sa Live"
-  live_follow_smooth: "Makinis na pagsundan sa Live"
-  live_follow_smooth_lookat_step: "Pagpapakinis sa pagtingin sa Live"
-  live_follow_smooth_pos_step: "Pagpapakinis sa posisyon sa Live"
-  live_first_person_offset: "Offset ng first-person sa Live"
-  race_target_index: "Index ng target sa Karera (-1 = auto)"
-  reset_on_race_end: "I-reset ang camera sa pagtatapos ng karera"
-  race_follow_offset: "Offset sa pagsundan sa Karera"
-  race_follow_distance: "Distansya sa pagsundan sa Karera"
-  race_first_person_lookat_offset: "Offset sa pagtingin sa Karera"
-  overlay_mode: "Mode: %{mode}"
-  overlay_target: "Target: %{target}"
-  overlay_part: "Bahagi: %{part}"
-  target_auto: "Awtomatiko"
-  target_gate: "Gate %{index}"
-  key_move_forward: "Lumipat padiretso"
-  key_move_back: "Lumipat paatras"
-  key_move_left: "Lumipat sa kaliwa"
-  key_move_right: "Lumipat sa kanan"
-  key_move_down: "Bumaba"
-  key_move_up: "Tumaas"
-  key_look_up: "Tumingin sa taas"
-  key_look_down: "Tumingin sa baba"
-  key_look_left: "Tumingin sa kaliwa"
-  key_look_right: "Tumingin sa kanan"
-  key_fov_increase: "Itaas ang FOV"
-  key_fov_decrease: "Ibaba ang FOV"
-  key_follow_offset_up: "Follow offset pataas"
-  key_follow_offset_down: "Follow offset pababa"
-  key_follow_offset_left: "Follow offset pakaliwa"
-  key_follow_offset_right: "Follow offset pakanan"
-  key_target_previous: "Nakaraang target"
-  key_target_next: "Susunod na target"
-  key_part_previous: "Nakaraang bahagi ng katawan"
-  key_part_next: "Susunod na bahagi ng katawan"
-  key_reset: "I-reset ang camera position"
-  key_cycle_mode: "Palitan ang mode"
-  key_reverse: "Baliktaran ang follow camera perspective (harapan <-> likuran)"
-  cheatsheet_title: "Cheatsheet sa Free Camera"
-  cheatsheet_contents: |
-    # Cheatsheet sa Free Camera
-    Gumagana lang ang feature na ito sa **Mga Karera** o **Live Concerts**.
-
-    Ang default na bahagi ng katawan ay ang **Face**.
-
-    Ang default na target ay **Place01**.
-
-    ## Mouse Controls
-    * **Hold Right Click + Drag:** Tumingin
-    * **Scroll Wheel Up / Down:** Itaas o ibaba ang FOV
-
-    ---
-
-    ## Gamepad Controls (Xbox / PlayStation)
-
-    ### **Paggalaw at Anggulo ng Camera**
-    * **Left Joystick:** Lumipat nang pakaliwa / pakanan / diretso / paatras
-    * **Right Joystick:** Tumingin nang pakaliwa / pakanan / pataas / pababa
-    * **Right Trigger (RT / R2):** Lumipat pataas
-    * **Left Trigger (LT / L2):** Lumipat pababa
-    * **Right Shoulder / Bumper (RB / R1):** Itaas ang FOV
-    * **Left Shoulder / Bumper (LB / L1):** Ibaba ang FOV
-
-    ---
-
-    ### Action Buttons
-    * **Y** (Triangle): I-reset ang camera position
-    * **X** (Square): Cycle camera mode
-    * **B** (Circle): Baliktaran ang follow camera perspective *(front <-> back, Follow Camera lang)*
-    * **A** (Cross): I-pause / i-resume ang concert
-
-    ---
-
-    ### D-Pad Controls (Hindi available sa Free Move)
-    * **D-Pad Right:** Susunod na target *(Follow Camera at First Person)*
-    * **D-Pad Left:** Nakaraang target *(Follow Camera at First Person)*
-    * **D-Pad Up:** Susunod na bahagi ng katawan *(Follow Camera lang)*
-    * **D-Pad Down:** Nakaraang bahagi ng katawan *(Follow Camera lang)*
-
-    ---
-
-    ## Touch Controls (Android)
-    I-enable ang **Mga kontrol sa touch** sa Free Camera Settings para ipakita ang **Freecam** toggle button sa itaas at i-enable ang touch gestures:
-    * **1-Finger Drag:** Tumingin
-    * **2-Finger Pinch:** Itaas / ibaba ang FOV
-    * **On-screen D-Pad & Up / Down:** Galawin ang camera (Sinusuportahan ang sabay-sabay na pagtingin at multi-touch hold)

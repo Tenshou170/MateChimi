@@ -104,7 +104,6 @@ notification:
   saved_localize_dump: "已儲存至 localize_dump.json"
   saved_meta_dump: "已儲存至 meta_dump"
   freeform_window_disabled_landscape: "偵測到橫向模式，自由視窗已自動關閉。"
-  free_camera_unavailable_live: "自由視角在本 Live 中存在已知問題，在此 Live 中將不會啟用自由視角。"
   config_reloaded: "設定已重新載入。"
   config_saved: "設定已儲存。"
   recommended_ui_scale_applied: "已套用建議的介面縮放比例"
@@ -305,7 +304,6 @@ config_editor:
   live_vocals_swap_all_songs: "所有歌曲"
   live_vocals_swap_concert: "演唱會"
   live_vocals_swap_character_n: "角色 %{index}"
-  free_camera: "自由視角"
   homescreen_bgseason: "主介面背景季節"
   disable_skill_name_translation: "停用技能名稱翻譯"
   hide_ingame_ui_hotkey: "隱藏遊戲內 UI 快捷鍵"
@@ -553,129 +551,3 @@ key_names:
   plus: "加號"
   equals: "等號"
   unknown: "按鍵 %{code}"
-
-free_camera:
-  enable: "啟用自由視角"
-  settings_title: "自由視角設定"
-  section_general: "\ue8b8 一般"
-  section_live: "\ue029 演唱會"
-  section_race: "\ue153 比賽"
-  section_keybinds: "\ue312 按鍵綁定"
-  remove_camera_effects: "移除鏡頭效果"
-  live_remove_screen_effects: "去除螢幕光效"
-  live_disable_character_teleport: "停用角色瞬移"
-  live_force_all_characters_visible: "使所有角色始終可見"
-  show_overlay: "顯示切換提示"
-  touch_controls_toggle: "\ue429 自由視角"
-  android_controls_button: "觸控操作"
-  touch_sensitivity: "觸控靈敏度"
-  lookaround_mode: "視角移動模式"
-  gyro_sensitivity: "陀螺儀靈敏度"
-  gyro_deadzone: "陀螺儀死區"
-  accelero_sensitivity: "加速度計靈敏度"
-  accelero_deadzone: "加速度計死區"
-  selfie_use_head_transform: "跟隨角色自拍棒模式"
-  mode: "模式"
-  mode_free: "自由移動"
-  mode_first_person: "第一人稱"
-  mode_selfie_stick: "跟隨角色"
-  live_move_step: "Live 移動步長"
-  race_move_step: "比賽移動步長"
-  look_step: "視角步長"
-  mouse_speed: "滑鼠速度"
-  live_fov: "Live 視野"
-  race_fov: "比賽視野"
-  gamepad_deadzone: "手把死區"
-  gamepad_move_speed: "手把移動速度"
-  gamepad_look_speed: "手把視角速度"
-  live_target_position: "Live 目標位置"
-  live_target_part: "Live 目標部位"
-  live_selfie_horizontal_stabilization: "Live 跟隨角色水平防抖範圍"
-  live_selfie_vertical_stabilization: "Live 跟隨角色垂直防抖範圍"
-  live_follow_offset: "Live 跟隨偏移"
-  live_follow_lookat_offset: "Live 注視偏移"
-  live_follow_smooth: "平滑 Live 跟隨"
-  live_follow_smooth_lookat_step: "Live 注視平滑"
-  live_follow_smooth_pos_step: "Live 位置平滑"
-  live_first_person_offset: "Live 第一人稱偏移"
-  race_target_index: "比賽目標編號（-1 = 自動）"
-  reset_on_race_end: "比賽結束時重置"
-  race_follow_offset: "比賽跟隨偏移"
-  race_follow_distance: "比賽跟隨距離"
-  race_first_person_lookat_offset: "比賽注視偏移"
-  overlay_mode: "模式：%{mode}"
-  overlay_target: "目標：%{target}"
-  overlay_part: "部位：%{part}"
-  target_auto: "自動"
-  target_gate: "閘位 %{index}"
-  key_move_forward: "向前移動"
-  key_move_back: "向後移動"
-  key_move_left: "向左移動"
-  key_move_right: "向右移動"
-  key_move_down: "向下移動"
-  key_move_up: "向上移動"
-  key_look_up: "向上看"
-  key_look_down: "向下看"
-  key_look_left: "向左看"
-  key_look_right: "向右看"
-  key_fov_increase: "增大視野"
-  key_fov_decrease: "減小視野"
-  key_follow_offset_up: "跟隨偏移向上"
-  key_follow_offset_down: "跟隨偏移向下"
-  key_follow_offset_left: "跟隨偏移向左"
-  key_follow_offset_right: "跟隨偏移向右"
-  key_target_previous: "上一個目標"
-  key_target_next: "下一個目標"
-  key_part_previous: "上一個 Live 部位"
-  key_part_next: "下一個 Live 部位"
-  key_reset: "重設"
-  key_cycle_mode: "切換模式"
-  key_reverse: "反向"
-  cheatsheet_title: "自由視角快速指南"
-  cheatsheet_contents: |
-    # 自由視角快速指南
-    本功能僅在 **比賽** 或 **Live 舞台** 中生效。
-
-    預設跟隨部位為 **頭部**。
-
-    在比賽中預設跟隨 **1號閘位**。
-
-    ## 滑鼠操作
-    * **按住右鍵並拖曳：** 旋轉視角
-    * **滾輪向上 / 向下：** 調整 FOV
-
-    ---
-
-    ## 手把操作 (Xbox / PlayStation)
-
-    ### **移動與視角**
-    * **左搖桿：** 移動
-    * **右搖桿：** 旋轉視角
-    * **右扳機鍵 (RT / R2)：** 上升
-    * **左扳機鍵 (LT / L2)：** 下降
-    * **右側肩鍵 (RB / R1)：** 減小 FOV
-    * **左側肩鍵 (LB / L1)：** 增大 FOV
-
-    ---
-
-    ### 功能按鍵
-    * **Y鍵** (三角)：重設相機位置
-    * **X鍵** (方形)：切換相機模式
-    * **B鍵** (圓圈)：翻轉跟隨視角方向 *(前 <-> 後，僅跟隨角色模式)*
-    * **A鍵** (交叉)：暫停 Live
-
-    ---
-
-    ### 十字鍵控制 (自由移動模式下不可用)
-    * **十字鍵-左：** 上一個目標 *(僅跟隨角色與第一人稱)*
-    * **十字鍵-右：** 下一個目標 *(僅跟隨角色與第一人稱)*
-    * **十字鍵-上：** 下一個部位 *(僅跟隨角色)*
-    * **十字鍵-下：** 上一個部位 *(僅跟隨角色)*
-
-    ---
-
-    ## 觸控操作（Android）
-    在自由視角設定中啟用**觸控操作**，即可顯示頂部的**自由視角**切換按鈕並啟用觸控手勢：
-    * **單指拖曳：** 環視
-    * **雙指捏合：** 增大 / 減小 FOV
-    * **螢幕方向鍵與上 / 下按鍵：** 移動相機（支援同時拖曳環視與多點觸控長按）

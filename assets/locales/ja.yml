@@ -104,7 +104,6 @@ notification:
   saved_localize_dump: "localize_dump.json に保存しました"
   saved_meta_dump: "meta_dump に保存しました"
   freeform_window_disabled_landscape: "ランドスケープモードが有効なため、フリーフォームウィンドウは無効になりました。"
-  free_camera_unavailable_live: "既知の不具合のため、このライブではフリーカメラを利用できません。このライブでは無効化されました。"
   config_reloaded: "設定を再読み込みしました。"
   config_saved: "設定を保存しました。"
   recommended_ui_scale_applied: "推奨UIスケールを適用しました"
@@ -304,7 +303,6 @@ config_editor:
   live_vocals_swap_all_songs: "すべての曲"
   live_vocals_swap_concert: "楽曲"
   live_vocals_swap_character_n: "キャラクター %{index}"
-  free_camera: "フリーカメラ"
   homescreen_bgseason: "ホーム画面の背景シーズン"
   disable_skill_name_translation: "スキル名の翻訳を無効化"
   hide_ingame_ui_hotkey: "ゲーム内UI非表示ホットキー"
@@ -552,128 +550,3 @@ key_names:
   plus: "プラス"
   equals: "イコール"
   unknown: "キー %{code}"
-free_camera:
-  enable: "フリーカメラを有効化"
-  settings_title: "フリーカメラ設定"
-  section_general: "\ue8b8 一般"
-  section_live: "\ue029 ライブ"
-  section_race: "\ue153 レース"
-  section_keybinds: "\ue312 キーバインド"
-  remove_camera_effects: "カメラエフェクトを除去"
-  live_remove_screen_effects: "スクリーンエフェクトを除去"
-  live_disable_character_teleport: "キャラクターのテレポートを無効化"
-  live_force_all_characters_visible: "すべてのキャラクターを常に表示"
-  show_overlay: "切り替えオーバーレイを表示"
-  touch_controls_toggle: "\ue429 フリーカメラ"
-  android_controls_button: "タッチ操作"
-  touch_sensitivity: "タッチ視点移動感度"
-  lookaround_mode: "視点移動モード"
-  gyro_sensitivity: "ジャイロ感度"
-  gyro_deadzone: "ジャイロデッドゾーン"
-  accelero_sensitivity: "加速度センサー感度"
-  accelero_deadzone: "加速度センサーデッドゾーン"
-  selfie_use_head_transform: "キャラクター追従時にセルカ棒を使用"
-  mode: "モード"
-  mode_free: "フリー移動"
-  mode_first_person: "一人称視点"
-  mode_selfie_stick: "キャラクター追従"
-  live_move_step: "ライブの移動ステップ"
-  race_move_step: "レースの移動ステップ"
-  look_step: "視点の回転ステップ"
-  mouse_speed: "マウス速度"
-  live_fov: "ライブ FOV"
-  race_fov: "レース FOV"
-  gamepad_deadzone: "ゲームパッドのデッドゾーン"
-  gamepad_move_speed: "ゲームパッドの移動速度"
-  gamepad_look_speed: "ゲームパッドの視点速度"
-  live_target_position: "ライブのターゲット位置"
-  live_target_part: "ライブのターゲット部位"
-  live_selfie_horizontal_stabilization: "ライブ 水平追従デッドゾーン"
-  live_selfie_vertical_stabilization: "ライブ 垂直追従デッドゾーン"
-  live_follow_offset: "ライブ 追従オフセット"
-  live_follow_lookat_offset: "ライブ 視点オフセット"
-  live_follow_smooth: "ライブ追従をスムージング"
-  live_follow_smooth_lookat_step: "ライブ 視点のスムージング"
-  live_follow_smooth_pos_step: "ライブ 位置のスムージング"
-  live_first_person_offset: "ライブ 一人称オフセット"
-  race_target_index: "レース ターゲット番号 (-1 = 自動)"
-  reset_on_race_end: "レース終了時にリセット"
-  race_follow_offset: "レース 追従オフセット"
-  race_follow_distance: "レース 追従距離"
-  race_first_person_lookat_offset: "レース 視点オフセット"
-  overlay_mode: "モード: %{mode}"
-  overlay_target: "ターゲット: %{target}"
-  overlay_part: "部位: %{part}"
-  target_auto: "自動"
-  target_gate: "%{index}番ゲート"
-  key_move_forward: "前へ移動"
-  key_move_back: "後ろへ移動"
-  key_move_left: "左へ移動"
-  key_move_right: "右へ移動"
-  key_move_down: "下へ移動"
-  key_move_up: "上へ移動"
-  key_look_up: "上を見る"
-  key_look_down: "下を見る"
-  key_look_left: "左を見る"
-  key_look_right: "右を見る"
-  key_fov_increase: "FOV を拡大"
-  key_fov_decrease: "FOV を縮小"
-  key_follow_offset_up: "追従オフセットを上へ"
-  key_follow_offset_down: "追従オフセットを下へ"
-  key_follow_offset_left: "追従オフセットを左へ"
-  key_follow_offset_right: "追従オフセットを右へ"
-  key_target_previous: "前のターゲット"
-  key_target_next: "次のターゲット"
-  key_part_previous: "前の部位"
-  key_part_next: "次の部位"
-  key_reset: "カメラ位置をリセット"
-  key_cycle_mode: "モードを切り替え"
-  key_reverse: "追従カメラの視点を反転 (前 <-> 後ろ)"
-  cheatsheet_title: "フリーカメラ 操作ガイド"
-  cheatsheet_contents: |
-    # フリーカメラ 操作ガイド
-    この機能は **レース** または **ライブコンサート** でのみ動作します。
-
-    デフォルトの部位は **顔 (Face)** です。
-
-    デフォルトのターゲットは **Place01** です。
-
-    ## マウス操作
-    * **右クリック + ドラッグ:** 視点を回す
-    * **ホイール 上 / 下:** FOV 拡大 / 縮小
-
-    ---
-
-    ## ゲームパッド操作 (Xbox / PlayStation)
-
-    ### **移動とカメラアングル**
-    * **左スティック:** 前後左右へ移動
-    * **右スティック:** 視点の操作 (左/右/上/下)
-    * **Rトリガー (RT / R2):** 上へ移動
-    * **Lトリガー (LT / L2):** 下へ移動
-    * **Rショルダー / バンパー (RB / R1):** FOV 縮小
-    * **Lショルダー / バンパー (LB / L1):** FOV 拡大
-
-    ---
-
-    ### アクションボタン
-    * **Y** (△): カメラ位置をリセット
-    * **X** (□): カメラモードを切り替え
-    * **B** (○): 追従カメラの視点を反転 *(前 <-> 後ろ、追従カメラのみ)*
-    * **A** (✕): ライブの一時停止 / 再開
-
-    ---
-
-    ### 十字キー操作 (フリー移動では使用不可)
-    * **十字キー 右:** 次のターゲット *(追従カメラ & 一人称視点)*
-    * **十字キー 左:** 前のターゲット *(追従カメラ & 一人称視点)*
-    * **十字キー 上:** 次の部位 *(追従カメラのみ)*
-    * **十字キー 下:** 前の部位 *(追従カメラのみ)*
-
-    ---
-
-    ## タッチ操作（Android）
-    フリーカメラ設定で**タッチ操作**を有効にすると、上部に**フリーカメラ**切替ボタンが表示され、タッチジェスチャーが有効になります：
-    * **1本指ドラッグ：** 見回す
-    * **2本指ピンチ：** FOV を拡大 / 縮小
-    * **画面上の十字キー＆上下ボタン：** カメラ移動（ドラッグ見回しとマルチタッチ長押しの同時操作に対応）

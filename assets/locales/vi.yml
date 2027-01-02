@@ -104,7 +104,6 @@ notification:
   saved_localize_dump: "Đã lưu localize_dump.json"
   saved_meta_dump: "Đã lưu meta_dump"
   freeform_window_disabled_landscape: "Cửa sổ tự do đã bị tắt vì chế độ màn hình ngang đang hoạt động."
-  free_camera_unavailable_live: "Camera Tự do không khả dụng trong Live này do lỗi đã biết. Đã tắt cho Live này."
   config_reloaded: "Đã tải lại cài đặt."
   config_saved: "Đã lưu cài đặt."
   recommended_ui_scale_applied: "Đã áp dụng tỉ lệ giao diện được đề xuất"
@@ -304,7 +303,6 @@ config_editor:
   live_vocals_swap_all_songs: "Tất cả bài hát"
   live_vocals_swap_concert: "Bài hát"
   live_vocals_swap_character_n: "Nhân vật %{index}"
-  free_camera: "Camera Tự do"
   homescreen_bgseason: "Mùa nền Màn hình chính"
   disable_skill_name_translation: "Tắt dịch tên kỹ năng"
   hide_ingame_ui_hotkey: "Phím tắt ẩn giao diện trong game"
@@ -551,129 +549,3 @@ key_names:
   plus: "Cộng"
   equals: "Bằng"
   unknown: "Phím %{code}"
-free_camera:
-  enable: "Bật Camera Tự do"
-  settings_title: "Cài đặt Camera Tự do"
-  section_general: "\ue8b8 Chung"
-  section_live: "\ue029 Live"
-  section_race: "\ue153 Cuộc đua"
-  section_keybinds: "\ue312 Phím tắt"
-  remove_camera_effects: "Xóa hiệu ứng camera"
-  live_remove_screen_effects: "Xóa hiệu ứng màn hình"
-  live_disable_character_teleport: "Tắt dịch chuyển nhân vật"
-  live_force_all_characters_visible: "Luôn hiển thị tất cả nhân vật"
-  show_overlay: "Hiển thị lớp phủ chuyển đổi"
-  touch_controls_toggle: "\ue429 Freecam"
-  android_controls_button: "Điều khiển cảm ứng"
-  touch_sensitivity: "Độ nhạy xoay camera cảm ứng"
-  lookaround_mode: "Chế độ xoay góc nhìn"
-  gyro_sensitivity: "Độ nhạy con quay hồi chuyển"
-  gyro_deadzone: "Vùng chết con quay hồi chuyển"
-  accelero_sensitivity: "Độ nhạy gia tốc kế"
-  accelero_deadzone: "Vùng chết gia tốc kế"
-  selfie_use_head_transform: "Dùng gậy tự sướng trong Theo dõi Nhân vật"
-  mode: "Chế độ"
-  mode_free: "Di chuyển tự do"
-  mode_first_person: "Góc nhìn thứ nhất"
-  mode_selfie_stick: "Theo dõi Nhân vật"
-  live_move_step: "Tốc độ di chuyển trong Live"
-  race_move_step: "Tốc độ di chuyển trong Cuộc đua"
-  look_step: "Tốc độ nhìn"
-  mouse_speed: "Tốc độ chuột"
-  live_fov: "FOV trong Live"
-  race_fov: "FOV trong Cuộc đua"
-  gamepad_deadzone: "Vùng chết tay cầm"
-  gamepad_move_speed: "Tốc độ di chuyển bằng tay cầm"
-  gamepad_look_speed: "Tốc độ nhìn bằng tay cầm"
-  live_target_position: "Vị trí mục tiêu Live"
-  live_target_part: "Bộ phận mục tiêu Live"
-  live_selfie_horizontal_stabilization: "Vùng chết theo dõi ngang Live"
-  live_selfie_vertical_stabilization: "Vùng chết theo dõi dọc Live"
-  live_follow_offset: "Độ lệch theo dõi Live"
-  live_follow_lookat_offset: "Độ lệch điểm nhìn Live"
-  live_follow_smooth: "Làm mượt theo dõi Live"
-  live_follow_smooth_lookat_step: "Làm mượt điểm nhìn Live"
-  live_follow_smooth_pos_step: "Làm mượt vị trí Live"
-  live_first_person_offset: "Độ lệch góc nhìn thứ nhất Live"
-  race_target_index: "Chỉ số mục tiêu Cuộc đua (-1 = tự động)"
-  reset_on_race_end: "Đặt lại khi kết thúc cuộc đua"
-  race_follow_offset: "Độ lệch theo dõi Cuộc đua"
-  race_follow_distance: "Khoảng cách theo dõi Cuộc đua"
-  race_first_person_lookat_offset: "Độ lệch điểm nhìn Cuộc đua"
-  overlay_mode: "Chế độ: %{mode}"
-  overlay_target: "Mục tiêu: %{target}"
-  overlay_part: "Bộ phận: %{part}"
-  target_auto: "Tự động"
-  target_gate: "Cổng %{index}"
-  key_move_forward: "Di chuyển về phía trước"
-  key_move_back: "Di chuyển lùi lại"
-  key_move_left: "Di chuyển sang trái"
-  key_move_right: "Di chuyển sang phải"
-  key_move_down: "Di chuyển xuống dưới"
-  key_move_up: "Di chuyển lên trên"
-  key_look_up: "Nhìn lên trên"
-  key_look_down: "Nhìn xuống dưới"
-  key_look_left: "Nhìn sang trái"
-  key_look_right: "Nhìn sang phải"
-  key_fov_increase: "Tăng FOV"
-  key_fov_decrease: "Giảm FOV"
-  key_follow_offset_up: "Độ lệch theo dõi lên"
-  key_follow_offset_down: "Độ lệch theo dõi xuống"
-  key_follow_offset_left: "Độ lệch theo dõi sang trái"
-  key_follow_offset_right: "Độ lệch theo dõi sang phải"
-  key_target_previous: "Mục tiêu trước đó"
-  key_target_next: "Mục tiêu tiếp theo"
-  key_part_previous: "Bộ phận trước đó"
-  key_part_next: "Bộ phận tiếp theo"
-  key_reset: "Đặt lại vị trí camera"
-  key_cycle_mode: "Chuyển chế độ"
-  key_reverse: "Đảo góc nhìn camera theo dõi (trước <-> sau)"
-  cheatsheet_title: "Hướng dẫn nhanh Camera Tự do"
-  cheatsheet_contents: |
-    # Hướng dẫn nhanh Camera Tự do
-    Tính năng này chỉ hoạt động trong **Cuộc đua** hoặc **Buổi biểu diễn Live**.
-
-    Bộ phận cơ thể mặc định là **Face**.
-
-    Mục tiêu mặc định là **Place01**.
-
-    ## Điều khiển chuột
-    * **Giữ Chuột phải + Kéo:** Nhìn xung quanh
-    * **Cuộn chuột Lên / Xuống:** Tăng FOV / Giảm FOV
-
-    ---
-
-    ## Điều khiển tay cầm (Xbox / PlayStation)
-
-    ### **Di chuyển & Góc camera**
-    * **Cần điều khiển trái:** Di chuyển trái / phải / tiến / lùi
-    * **Cần điều khiển phải:** Nhìn trái / phải / lên / xuống
-    * **Cò phải (RT / R2):** Di chuyển lên
-    * **Cò trái (LT / L2):** Di chuyển xuống
-    * **Nút vai phải (RB / R1):** Giảm FOV
-    * **Nút vai trái (LB / L1):** Tăng FOV
-
-    ---
-
-    ### Nút hành động
-    * **Y** (Tam giác): Đặt lại vị trí camera
-    * **X** (Vuông): Chuyển chế độ camera
-    * **B** (Tròn): Đảo góc nhìn camera theo dõi *(trước <-> sau, chỉ Theo dõi Nhân vật)*
-    * **A** (Chữ X): Tạm dừng / tiếp tục live
-
-    ---
-
-    ### Điều khiển D-Pad (Không khả dụng trong Di chuyển tự do)
-    * **D-Pad Phải:** Mục tiêu tiếp theo *(Theo dõi Nhân vật & Góc nhìn thứ nhất)*
-    * **D-Pad Trái:** Mục tiêu trước đó *(Theo dõi Nhân vật & Góc nhìn thứ nhất)*
-    * **D-Pad Lên:** Bộ phận tiếp theo *(chỉ Theo dõi Nhân vật)*
-    * **D-Pad Xuống:** Bộ phận trước đó *(chỉ Theo dõi Nhân vật)*
-
-
-    ---
-
-    ## Điều khiển cảm ứng (Android)
-    Bật **Điều khiển cảm ứng** trong Cài đặt Camera Tự do để hiển thị nút **Freecam** ở trên cùng và bật cử chỉ cảm ứng:
-    * **Vuốt 1 ngón:** Xoay góc nhìn
-    * **Chụm / mở 2 ngón:** Tăng / giảm FOV
-    * **Phím điều hướng trên màn hình & Lên / Xuống:** Di chuyển camera (hỗ trợ vừa kéo xoay vừa giữ đa chạm)

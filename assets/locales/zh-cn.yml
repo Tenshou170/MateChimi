@@ -104,7 +104,6 @@ notification:
   saved_localize_dump: "已保存到 localize_dump.json"
   saved_meta_dump: "已保存到 meta_dump"
   freeform_window_disabled_landscape: "检测到横屏模式，自由窗口已自动关闭。"
-  free_camera_unavailable_live: "自由视角在本 Live 中存在已知问题，在此 Live 中将不会启用自由视角。"
   config_reloaded: "配置已重新加载"
   config_saved: "配置已保存"
   recommended_ui_scale_applied: "已应用推荐的界面缩放比例"
@@ -305,7 +304,6 @@ config_editor:
   live_vocals_swap_all_songs: "所有歌曲"
   live_vocals_swap_concert: "演唱会"
   live_vocals_swap_character_n: "角色 %{index}"
-  free_camera: "自由视角"
   homescreen_bgseason: "主界面背景季节"
   disable_skill_name_translation: "禁用技能名称翻译"
   hide_ingame_ui_hotkey: "隐藏游戏内 UI 快捷键"
@@ -552,128 +550,3 @@ key_names:
   plus: "加号"
   equals: "等号"
   unknown: "按键 %{code}"
-free_camera:
-  enable: "启用自由视角"
-  settings_title: "自由视角设置"
-  section_general: "\ue8b8 通用"
-  section_live: "\ue029 演唱会"
-  section_race: "\ue153 比赛"
-  section_keybinds: "\ue312 按键绑定"
-  remove_camera_effects: "移除镜头效果"
-  live_remove_screen_effects: "去除屏幕光效"
-  live_disable_character_teleport: "禁用角色瞬移"
-  live_force_all_characters_visible: "使所有角色始终可见"
-  show_overlay: "显示切换提示"
-  touch_controls_toggle: "\ue429 自由视角"
-  android_controls_button: "触控操作"
-  touch_sensitivity: "灵敏度"
-  lookaround_mode: "视角移动模式"
-  gyro_sensitivity: "陀螺仪灵敏度"
-  gyro_deadzone: "陀螺仪死区"
-  accelero_sensitivity: "加速度计灵敏度"
-  accelero_deadzone: "加速度计死区"
-  selfie_use_head_transform: "跟随角色自拍杆模式"
-  mode: "模式"
-  mode_free: "自由移动"
-  mode_first_person: "第一人称"
-  mode_selfie_stick: "跟随角色"
-  live_move_step: "Live 移动步长"
-  race_move_step: "比赛移动步长"
-  look_step: "视角步长"
-  mouse_speed: "鼠标速度"
-  live_fov: "Live 视野"
-  race_fov: "比赛视野"
-  gamepad_deadzone: "手柄死区"
-  gamepad_move_speed: "手柄移动速度"
-  gamepad_look_speed: "手柄视角速度"
-  live_target_position: "Live 目标位置"
-  live_target_part: "Live 目标部位"
-  live_selfie_horizontal_stabilization: "Live 跟随角色水平防抖范围"
-  live_selfie_vertical_stabilization: "Live 跟随角色垂直防抖范围"
-  live_follow_offset: "Live 跟随偏移"
-  live_follow_lookat_offset: "Live 注视偏移"
-  live_follow_smooth: "平滑 Live 跟随"
-  live_follow_smooth_lookat_step: "Live 注视平滑"
-  live_follow_smooth_pos_step: "Live 位置平滑"
-  live_first_person_offset: "Live 第一人称偏移"
-  race_target_index: "比赛目标编号（-1 = 自动）"
-  reset_on_race_end: "比赛结束时重置"
-  race_follow_offset: "比赛跟随偏移"
-  race_follow_distance: "比赛跟随距离"
-  race_first_person_lookat_offset: "比赛注视偏移"
-  overlay_mode: "模式：%{mode}"
-  overlay_target: "目标：%{target}"
-  overlay_part: "部位：%{part}"
-  target_auto: "自动"
-  target_gate: "闸位 %{index}"
-  key_move_forward: "向前移动"
-  key_move_back: "向后移动"
-  key_move_left: "向左移动"
-  key_move_right: "向右移动"
-  key_move_down: "向下移动"
-  key_move_up: "向上移动"
-  key_look_up: "向上看"
-  key_look_down: "向下看"
-  key_look_left: "向左看"
-  key_look_right: "向右看"
-  key_fov_increase: "增大视野"
-  key_fov_decrease: "减小视野"
-  key_follow_offset_up: "跟随偏移向上"
-  key_follow_offset_down: "跟随偏移向下"
-  key_follow_offset_left: "跟随偏移向左"
-  key_follow_offset_right: "跟随偏移向右"
-  key_target_previous: "上一个目标"
-  key_target_next: "下一个目标"
-  key_part_previous: "上一个 Live 部位"
-  key_part_next: "下一个 Live 部位"
-  key_reset: "重置"
-  key_cycle_mode: "切换模式"
-  key_reverse: "反向"
-  cheatsheet_title: "自由视角快捷指南"
-  cheatsheet_contents: |
-    # 自由视角快捷指南
-    本功能仅在 **比赛** 或 **Live 舞台** 中生效。
-
-    默认跟随部位为 **头部**。
-
-    在比赛中默认跟随 **1号闸位**。
-
-    ## 鼠标操作
-    * **按住右键并拖动：** 旋转视角
-    * **滚轮向上 / 向下：** 调整FOV
-
-    ---
-
-    ## 手柄操作 (Xbox / PlayStation)
-
-    ### **移动与视角**
-    * **左摇杆：** 移动
-    * **右摇杆：** 旋转视角
-    * **右扳机键 (RT / R2)：** 上升
-    * **左扳机键 (LT / L2)：** 下降
-    * **右侧肩键 (RB / R1)：** 减小FOV
-    * **左侧肩键 (LB / L1)：** 增大FOV
-
-    ---
-
-    ### 功能按键
-    * **Y键** (三角)：重置相机位置
-    * **X键** (方块)：切换相机模式
-    * **B键** (圆圈)：翻转跟随视角方向 *(前 <-> 后，仅跟随角色模式)*
-    * **A键** (叉号)：暂停 Live
-
-    ---
-
-    ### 十字键控制 (自由移动模式下不可用)
-    * **十字键-左：** 上一个目标 *(仅跟随角色与第一人称)*
-    * **十字键-右：** 下一个目标 *(仅跟随角色与第一人称)*
-    * **十字键-上：** 下一个部位 *(仅跟随角色)*
-    * **十字键-下：** 上一个部位 *(仅跟随角色)*
-
-    ---
-
-    ## 触控操作（Android）
-    在自由视角设置中启用**自由视角触控操作**，即可显示顶部的**自由视角**切换按钮并启用触控手势：
-    * **单指拖动：** 环视
-    * **双指捏合：** 增大 / 减小FOV
-    * **屏幕方向键与上 / 下按键：** 移动相机（支持同时拖动环视与多点触控长按）

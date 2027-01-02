@@ -104,7 +104,6 @@ notification:
   saved_localize_dump: "Exportado en localize_dump.json"
   saved_meta_dump: "Exportado como meta_dump"
   freeform_window_disabled_landscape: "La ventana libre se ha desactivado porque el modo horizontal está activo."
-  free_camera_unavailable_live: "La Cámara Libre no está disponible en este Live debido a un problema conocido. Se ha desactivado para este Live."
   config_reloaded: "Configuración recargada."
   config_saved: "Configuración guardada."
   recommended_ui_scale_applied: "Escala de UI recomendada aplicada"
@@ -305,7 +304,6 @@ config_editor:
   live_vocals_swap_all_songs: "Todas las canciones"
   live_vocals_swap_concert: "Canción"
   live_vocals_swap_character_n: "Personaje %{index}"
-  free_camera: "Cámara Libre"
   homescreen_bgseason: "Estación en el menú principal"
   disable_skill_name_translation: "No traducir habilidades"
   hide_ingame_ui_hotkey: "Atajo para ocultar UI del juego"
@@ -543,129 +541,3 @@ key_names:
   plus: "Más"
   equals: "Igual"
   unknown: "Tecla %{code}"
-free_camera:
-  enable: "Activar Cámara Libre"
-  settings_title: "Ajustes de Cámara Libre"
-  section_general: "\ue8b8 General"
-  section_live: "\ue029 Live"
-  section_race: "\ue153 Carrera"
-  section_keybinds: "\ue312 Atajos de teclado"
-  remove_camera_effects: "Eliminar efectos de cámara"
-  live_remove_screen_effects: "Eliminar efectos de pantalla"
-  live_disable_character_teleport: "Desactivar teletransporte de personajes"
-  live_force_all_characters_visible: "Mostrar siempre todos los personajes"
-  show_overlay: "Mostrar superposición de cambio"
-  touch_controls_toggle: "\ue429 Cámara libre"
-  android_controls_button: "Controles táctiles"
-  touch_sensitivity: "Sensibilidad táctil de cámara"
-  lookaround_mode: "Modo de vista libre"
-  gyro_sensitivity: "Sensibilidad del giroscopio"
-  gyro_deadzone: "Zona muerta del giroscopio"
-  accelero_sensitivity: "Sensibilidad del acelerómetro"
-  accelero_deadzone: "Zona muerta del acelerómetro"
-  selfie_use_head_transform: "Usar palo selfie en Seguir Personaje"
-  mode: "Modo"
-  mode_free: "Movimiento Libre"
-  mode_first_person: "Primera Persona"
-  mode_selfie_stick: "Seguir Personaje"
-  live_move_step: "Velocidad de movimiento en Live"
-  race_move_step: "Velocidad de movimiento en Carrera"
-  look_step: "Velocidad de mirada"
-  mouse_speed: "Velocidad del ratón"
-  live_fov: "FOV en Live"
-  race_fov: "FOV en Carrera"
-  gamepad_deadzone: "Zona muerta del mando"
-  gamepad_move_speed: "Velocidad de movimiento con mando"
-  gamepad_look_speed: "Velocidad de mirada con mando"
-  live_target_position: "Posición objetivo en Live"
-  live_target_part: "Parte objetivo en Live"
-  live_selfie_horizontal_stabilization: "Zona muerta horizontal de seguimiento en Live"
-  live_selfie_vertical_stabilization: "Zona muerta vertical de seguimiento en Live"
-  live_follow_offset: "Desplazamiento de seguimiento en Live"
-  live_follow_lookat_offset: "Desplazamiento de mirada en Live"
-  live_follow_smooth: "Suavizado de seguimiento en Live"
-  live_follow_smooth_lookat_step: "Suavizado de mirada en Live"
-  live_follow_smooth_pos_step: "Suavizado de posición en Live"
-  live_first_person_offset: "Desplazamiento de primera persona en Live"
-  race_target_index: "Índice de objetivo en Carrera (-1 = auto)"
-  reset_on_race_end: "Restablecer al finalizar carrera"
-  race_follow_offset: "Desplazamiento de seguimiento en Carrera"
-  race_follow_distance: "Distancia de seguimiento en Carrera"
-  race_first_person_lookat_offset: "Desplazamiento de mirada en Carrera"
-  overlay_mode: "Modo: %{mode}"
-  overlay_target: "Objetivo: %{target}"
-  overlay_part: "Parte: %{part}"
-  target_auto: "Automático"
-  target_gate: "Puerta %{index}"
-  key_move_forward: "Mover hacia adelante"
-  key_move_back: "Mover hacia atrás"
-  key_move_left: "Mover a la izquierda"
-  key_move_right: "Mover a la derecha"
-  key_move_down: "Mover hacia abajo"
-  key_move_up: "Mover hacia arriba"
-  key_look_up: "Mirar hacia arriba"
-  key_look_down: "Mirar hacia abajo"
-  key_look_left: "Mirar a la izquierda"
-  key_look_right: "Mirar a la derecha"
-  key_fov_increase: "Aumentar FOV"
-  key_fov_decrease: "Disminuir FOV"
-  key_follow_offset_up: "Desplazamiento de seguimiento hacia arriba"
-  key_follow_offset_down: "Desplazamiento de seguimiento hacia abajo"
-  key_follow_offset_left: "Desplazamiento de seguimiento a la izquierda"
-  key_follow_offset_right: "Desplazamiento de seguimiento a la derecha"
-  key_target_previous: "Objetivo anterior"
-  key_target_next: "Objetivo siguiente"
-  key_part_previous: "Parte del cuerpo anterior"
-  key_part_next: "Parte del cuerpo siguiente"
-  key_reset: "Restablecer posición de la cámara"
-  key_cycle_mode: "Cambiar modo"
-  key_reverse: "Invertir perspectiva de cámara de seguimiento (frontal <-> trasera)"
-  cheatsheet_title: "Guía rápida de Cámara Libre"
-  cheatsheet_contents: |
-    # Guía rápida de Cámara Libre
-    Esta función solo está disponible en **Carreras** o **Conciertos en vivo**.
-
-    La parte del cuerpo predeterminada es **Face**.
-
-    El objetivo predeterminado es **Place01**.
-
-    ## Controles de ratón
-    * **Mantener Clic Derecho + Arrastrar:** Mirar alrededor
-    * **Rueda de desplazamiento Arriba / Abajo:** Aumentar FOV / Disminuir FOV
-
-    ---
-
-    ## Controles de mando (Xbox / PlayStation)
-
-    ### **Movimiento y ángulo de cámara**
-    * **Stick izquierdo:** Mover izquierda / derecha / adelante / atrás
-    * **Stick derecho:** Mirar izquierda / derecha / arriba / abajo
-    * **Gatillo derecho (RT / R2):** Mover hacia arriba
-    * **Gatillo izquierdo (LT / L2):** Mover hacia abajo
-    * **Botón superior derecho (RB / R1):** Disminuir FOV
-    * **Botón superior izquierdo (LB / L1):** Aumentar FOV
-
-    ---
-
-    ### Botones de acción
-    * **Y** (Triángulo): Restablecer posición de la cámara
-    * **X** (Cuadrado): Cambiar modo de cámara
-    * **B** (Círculo): Invertir perspectiva de seguimiento *(frontal <-> trasera, solo Seguir Personaje)*
-    * **A** (Cruz): Pausar / reanudar concierto
-
-    ---
-
-    ### Controles de cruceta (No disponible en Movimiento Libre)
-    * **Cruceta Derecha:** Objetivo siguiente *(Seguir Personaje y Primera Persona)*
-    * **Cruceta Izquierda:** Objetivo anterior *(Seguir Personaje y Primera Persona)*
-    * **Cruceta Arriba:** Siguiente parte del cuerpo *(solo Seguir Personaje)*
-    * **Cruceta Abajo:** Parte del cuerpo anterior *(solo Seguir Personaje)*
-
-
-    ---
-
-    ## Controles táctiles (Android)
-    Activa **Controles táctiles** en la configuración de Cámara Libre para mostrar el botón superior **Cámara libre** y habilitar los gestos táctiles:
-    * **Arrastrar con 1 dedo:** Mirar alrededor
-    * **Pellizcar con 2 dedos:** Aumentar / disminuir FOV
-    * **Cruceta en pantalla y Arriba / Abajo:** Mover cámara (admite arrastrar y mantener varios dedos a la vez)
