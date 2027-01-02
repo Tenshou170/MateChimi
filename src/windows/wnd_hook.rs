@@ -617,8 +617,22 @@ extern "system" fn wnd_proc(hwnd: HWND, umsg: c_uint, wparam: WPARAM, lparam: LP
         _ => ()
     }
 
-    // Only capture input if gui needs it
+    // Only capture input if gui needs it; otherwise give registered plugins
+    // (such as hachimi-freecam) a chance to consume keyboard/mouse/wheel events.
     if !Gui::is_consuming_input_atomic() {
+        if crate::core::plugin_api::has_input_callbacks() {
+            let mut ev = crate::core::plugin_api::PluginInputEvent {
+                umsg,
+                wparam: wparam.0,
+                lparam: lparam.0,
+            };
+            if crate::core::plugin_api::dispatch_input_event(
+                umsg as i32,
+                &mut ev as *mut _ as *mut std::ffi::c_void,
+            ) {
+                return LRESULT(0);
+            }
+        }
         return unsafe { orig_fn(hwnd, umsg, wparam, lparam) };
     }
 

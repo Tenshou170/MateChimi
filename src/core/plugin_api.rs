@@ -481,6 +481,79 @@ unsafe extern "C" fn gui_ui_checkbox(
     changed
 }
 
+unsafe extern "C" fn gui_ui_switch(
+    ui: *mut c_void,
+    text: *const c_char,
+    value: *mut bool,
+) -> bool {
+    let Some(ui) = ui_from_ptr(ui) else {
+        return false;
+    };
+    if value.is_null() {
+        return false;
+    }
+    let mut current = *value;
+    let label = remap_missing_glyphs(cstr_or_empty(text));
+    let changed = crate::core::gui::ConfigEditor::list_tile_switch(
+        ui,
+        label.as_ref(),
+        &mut current,
+        true,
+    )
+    .changed();
+    if changed {
+        *value = current;
+    }
+    changed
+}
+
+/// Copies the host's currently active locale code (e.g. `"en"`, `"ja"`,
+/// `"zh-cn"`) as NUL-terminated UTF-8 into `out_buf`.
+unsafe extern "C" fn hachimi_get_locale(out_buf: *mut c_char, out_len: usize) -> bool {
+    if out_buf.is_null() || out_len == 0 {
+        return false;
+    }
+    let locale = rust_i18n::locale();
+    let locale_str: &str = locale.as_ref();
+    let dst = std::slice::from_raw_parts_mut(out_buf as *mut u8, out_len);
+    dst.fill(0);
+    let src = locale_str.as_bytes();
+    let copy_len = src.len().min(out_len.saturating_sub(1));
+    dst[..copy_len].copy_from_slice(&src[..copy_len]);
+    true
+}
+
+/// Copies the localized string for `key` (via `rust_i18n::t!`) as NUL-terminated
+/// UTF-8 into `out_buf`. Returns `true` if the key resolved to a value that is
+/// distinct from `key` and fit inside `out_len` (or was safely truncated).
+unsafe extern "C" fn hachimi_get_locale_text(
+    key: *const c_char,
+    out_buf: *mut c_char,
+    out_len: usize,
+) -> bool {
+    if key.is_null() || out_buf.is_null() || out_len == 0 {
+        return false;
+    }
+    let Ok(key_str) = CStr::from_ptr(key).to_str() else {
+        return false;
+    };
+    let translated = rust_i18n::t!(key_str);
+    let translated_str = translated.as_ref();
+    if translated_str == key_str {
+        return false;
+    }
+    let dst = std::slice::from_raw_parts_mut(out_buf as *mut u8, out_len);
+    dst.fill(0);
+    let src = translated_str.as_bytes();
+    let max_copy = out_len.saturating_sub(1);
+    let mut copy_len = src.len().min(max_copy);
+    while copy_len > 0 && !translated_str.is_char_boundary(copy_len) {
+        copy_len -= 1;
+    }
+    dst[..copy_len].copy_from_slice(&src[..copy_len]);
+    true
+}
+
 unsafe extern "C" fn gui_ui_text_edit_singleline(
     ui: *mut c_void,
     buffer: *mut c_char,
@@ -915,6 +988,14 @@ unsafe extern "C" fn hachimi_register_input_callback(
     }
 }
 
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct PluginInputEvent {
+    pub umsg: u32,
+    pub wparam: usize,
+    pub lparam: isize,
+}
+
 #[allow(dead_code)]
 pub fn dispatch_input_event(event_type: i32, event_ptr: *mut c_void) -> bool {
     let Ok(list) = INPUT_CALLBACKS.lock() else {
@@ -926,6 +1007,13 @@ pub fn dispatch_input_event(event_type: i32, event_ptr: *mut c_void) -> bool {
         }
     }
     false
+}
+
+pub fn has_input_callbacks() -> bool {
+    INPUT_CALLBACKS
+        .lock()
+        .map(|l| !l.is_empty())
+        .unwrap_or(false)
 }
 
 unsafe extern "C" fn gui_get_menu_width() -> f32 {
@@ -1579,6 +1667,9 @@ pub extern "C" fn hachimi_get_api(name: *const c_char) -> *mut c_void {
         "hachimi_get_hwnd" => hachimi_get_hwnd as *mut c_void,
         "hachimi_get_master_text" => hachimi_get_master_text as *mut c_void,
         "hachimi_register_input_callback" => hachimi_register_input_callback as *mut c_void,
+        "gui_ui_switch" => gui_ui_switch as *mut c_void,
+        "hachimi_get_locale" => hachimi_get_locale as *mut c_void,
+        "hachimi_get_locale_text" => hachimi_get_locale_text as *mut c_void,
         _ => std::ptr::null_mut(),
     }
 }
