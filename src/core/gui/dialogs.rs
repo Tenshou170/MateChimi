@@ -3,7 +3,6 @@ use crate::core::gui::*;
 use egui_material3::*;
 use rust_i18n::t;
 
-
 pub struct SimpleMarkdownDialog {
     title: String,
     content: String,
@@ -25,7 +24,12 @@ impl SimpleMarkdownDialog {
         }
     }
 
-    pub fn new_with_height(title: &str, content: &str, default_height: f32, max_height: f32) -> SimpleMarkdownDialog {
+    pub fn new_with_height(
+        title: &str,
+        content: &str,
+        default_height: f32,
+        max_height: f32,
+    ) -> SimpleMarkdownDialog {
         SimpleMarkdownDialog {
             title: title.to_owned(),
             content: content.to_owned(),
@@ -52,44 +56,41 @@ impl AppWindow for SimpleMarkdownDialog {
             window = window.max_height(h * scale);
         }
 
-        window
-            .open(&mut open)
-            .show(ctx, |ui| {
-                egui::TopBottomPanel::bottom(self.id.with("bottom"))
-                    .frame(egui::Frame::NONE)
-                    .show_inside(ui, |ui| {
-                        ui.add_space(4.0 * scale);
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
-                            if ui.add(MaterialButton::filled(t!("ok"))).clicked() {
-                                open2 = false;
-                            }
-                        });
+        window.open(&mut open).show(ctx, |ui| {
+            egui::TopBottomPanel::bottom(self.id.with("bottom"))
+                .frame(egui::Frame::NONE)
+                .show_inside(ui, |ui| {
+                    ui.add_space(4.0 * scale);
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+                        if ui.add(MaterialButton::filled(t!("ok"))).clicked() {
+                            open2 = false;
+                        }
                     });
+                });
 
-                egui::CentralPanel::default()
-                    .frame(egui::Frame::NONE)
-                    .show_inside(ui, |ui| {
-                        egui::ScrollArea::vertical()
-                            .id_salt(self.id.with("scroll"))
-                            .show(ui, |ui| {
-                                let primary = egui_material3::theme::get_global_color("primary");
-                                ui.scope(|ui| {
-                                    ui.visuals_mut().override_text_color = None;
-                                    ui.visuals_mut().widgets.active.fg_stroke.color = primary;
-                                    egui_commonmark::CommonMarkViewer::new()
-                                        .show(ui, &mut self.cache, &self.content);
-                                });
+            egui::CentralPanel::default()
+                .frame(egui::Frame::NONE)
+                .show_inside(ui, |ui| {
+                    egui::ScrollArea::vertical()
+                        .id_salt(self.id.with("scroll"))
+                        .show(ui, |ui| {
+                            let primary = egui_material3::theme::get_global_color("primary");
+                            ui.scope(|ui| {
+                                ui.visuals_mut().override_text_color = None;
+                                ui.visuals_mut().widgets.active.fg_stroke.color = primary;
+                                egui_commonmark::CommonMarkViewer::new().show(
+                                    ui,
+                                    &mut self.cache,
+                                    &self.content,
+                                );
                             });
-                    });
-            });
+                        });
+                });
+        });
 
         open && open2
     }
 }
-
-
-
-
 
 pub struct SimpleYesNoDialog {
     title: String,
@@ -97,7 +98,6 @@ pub struct SimpleYesNoDialog {
     callback: Option<Box<dyn FnOnce(bool) + Send + Sync>>,
     id: egui::Id,
 }
-
 
 impl SimpleYesNoDialog {
     pub fn new(
@@ -114,7 +114,6 @@ impl SimpleYesNoDialog {
     }
 }
 
-
 impl AppWindow for SimpleYesNoDialog {
     fn run(&mut self, ctx: &egui::Context) -> bool {
         let mut open = true;
@@ -124,9 +123,10 @@ impl AppWindow for SimpleYesNoDialog {
         let screen_w = ctx.content_rect().width();
         let max_w = (screen_w * 0.80).min(320.0);
 
-        MaterialDialog::new(self.id, &self.title, &mut open)
+        let resp = MaterialDialog::new(self.id, &self.title, &mut open)
             .max_width(max_w)
-            .min_width(200.0_f32.min(max_w))
+            .min_width(240.0_f32.min(max_w))
+            .dismiss_on_escape(true)
             .content(move |ui, _open| {
                 ui.label(&content);
             })
@@ -137,7 +137,7 @@ impl AppWindow for SimpleYesNoDialog {
             })
             .show(ctx);
 
-        if fired || !open {
+        if fired || !open || resp.closed() {
             if let Some(cb) = self.callback.take() {
                 cb(result);
             }
@@ -147,14 +147,12 @@ impl AppWindow for SimpleYesNoDialog {
     }
 }
 
-
 pub struct SimpleOkDialog {
     title: String,
     content: String,
     callback: Option<Box<dyn FnOnce() + Send + Sync>>,
     id: egui::Id,
 }
-
 
 impl SimpleOkDialog {
     pub fn new(
@@ -171,7 +169,6 @@ impl SimpleOkDialog {
     }
 }
 
-
 impl AppWindow for SimpleOkDialog {
     fn run(&mut self, ctx: &egui::Context) -> bool {
         let mut open = true;
@@ -180,9 +177,10 @@ impl AppWindow for SimpleOkDialog {
         let screen_w = ctx.content_rect().width();
         let max_w = (screen_w * 0.80).min(320.0);
 
-        MaterialDialog::new(self.id, &self.title, &mut open)
+        let resp = MaterialDialog::new(self.id, &self.title, &mut open)
             .max_width(max_w)
-            .min_width(200.0_f32.min(max_w))
+            .min_width(240.0_f32.min(max_w))
+            .dismiss_on_escape(true)
             .content(move |ui, _open| {
                 ui.label(&content);
             })
@@ -191,7 +189,7 @@ impl AppWindow for SimpleOkDialog {
             })
             .show(ctx);
 
-        if fired {
+        if fired || !open || resp.closed() {
             if let Some(cb) = self.callback.take() {
                 cb();
             }
@@ -200,6 +198,3 @@ impl AppWindow for SimpleOkDialog {
         open
     }
 }
-
-
-

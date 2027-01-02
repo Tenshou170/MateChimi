@@ -104,59 +104,74 @@ impl AppWindow for LiveVocalsSwapWindow {
                                 (4.0 * scale) as i8,
                             ))
                             .show(ui, |ui| {
+                                ui.style_mut().visuals.override_text_color =
+                                    Some(egui_material3::theme::get_global_color("onSurface"));
+
                                 // Concert selector
-                                let concert_label = t!("config_editor.live_vocals_swap_concert");
-                                ui.vertical(|ui| {
-                                    ui.add(egui::Label::new(concert_label).wrap());
-                                    let avail = ui.available_width();
-                                    ui.data_mut(|d| d.insert_temp(egui::Id::new("grid_control_w"), avail));
-                                    Gui::run_combo_menu(
-                                        ui,
-                                        self.id.with("concert"),
-                                        &mut self.selected_concert,
-                                        &concert_items,
-                                        &mut self.search_term,
-                                    );
-                                    ui.add_space(8.0);
+                                settings_card(ui, |ui| {
+                                    let concert_label = t!("config_editor.live_vocals_swap_concert");
+                                    ui.vertical(|ui| {
+                                        ui.spacing_mut().item_spacing.y = OPTION_CONTROL_GAP;
+                                        ui.add(egui::Label::new(concert_label).wrap());
+                                        let avail = ui.available_width();
+                                        ui.data_mut(|d| {
+                                            d.insert_temp(egui::Id::new("grid_control_w"), avail)
+                                        });
+                                        Gui::run_combo_menu(
+                                            ui,
+                                            self.id.with("concert"),
+                                            &mut self.selected_concert,
+                                            &concert_items,
+                                            &mut self.search_term,
+                                        );
+                                    });
                                 });
 
                                 let active: &mut [i32; 6] = if self.selected_concert == 0 {
                                     &mut self.config.live_vocals_swap
                                 } else {
-                                    self.config.live_vocals_swap_presets.entry(self.selected_concert).or_insert([0; 6])
+                                    self.config
+                                        .live_vocals_swap_presets
+                                        .entry(self.selected_concert)
+                                        .or_insert([0; 6])
                                 };
 
-                                for i in 0..6 {
-                                    let label = t!(
-                                        "config_editor.live_vocals_swap_character_n",
-                                        index = i + 1
-                                    );
-                                    ui.vertical(|ui| {
-                                        ui.add(egui::Label::new(label).wrap());
-                                        let avail = ui.available_width();
-                                        ui.data_mut(|d| d.insert_temp(egui::Id::new("grid_control_w"), avail));
-                                        Gui::run_combo_menu(
-                                            ui,
-                                            egui::Id::new("vocals_swap").with(i),
-                                            &mut active[i],
-                                            &combo_items,
-                                            &mut self.search_term,
+                                settings_card(ui, |ui| {
+                                    for i in 0..6 {
+                                        let label = t!(
+                                            "config_editor.live_vocals_swap_character_n",
+                                            index = i + 1
                                         );
-                                        ui.add_space(4.0);
-                                    });
-                                }
+                                        ui.vertical(|ui| {
+                                            ui.spacing_mut().item_spacing.y = OPTION_CONTROL_GAP;
+                                            ui.add(egui::Label::new(label).wrap());
+                                            let avail = ui.available_width();
+                                            ui.data_mut(|d| {
+                                                d.insert_temp(
+                                                    egui::Id::new("grid_control_w"),
+                                                    avail,
+                                                )
+                                            });
+                                            Gui::run_combo_menu(
+                                                ui,
+                                                egui::Id::new("vocals_swap").with(i),
+                                                &mut active[i],
+                                                &combo_items,
+                                                &mut self.search_term,
+                                            );
+                                        });
+                                    }
+                                });
                             });
                         let ime_pad = ime_scroll_padding(ui.ctx());
                         if ime_pad > 0.0 { ui.add_space(ime_pad); }
                     });
 
-                ui.add_space(4.0 * scale);
-                ui.separator();
-                ui.add_space(4.0 * scale);
-
-                // 2. Action Bar
-                ui.with_layout(egui::Layout::left_to_right(egui::Align::Min), |ui| {
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+                window_action_bar(
+                    ui,
+                    scale,
+                    |_| {},
+                    |ui| {
                         if ui.add(MaterialButton::outlined(t!("cancel"))).clicked() {
                             open2 = false;
                         }
@@ -164,8 +179,8 @@ impl AppWindow for LiveVocalsSwapWindow {
                             save_clicked = true;
                             open2 = false;
                         }
-                    });
-                });
+                    },
+                );
             });
 
         if self.selected_concert != concert_before {

@@ -19,7 +19,7 @@
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 use egui::{Color32, Context, Painter, Pos2, Rect, RichText, Stroke, Vec2, Window};
-use egui_material3::theme::{get_global_color, get_global_corner_radius};
+use egui_material3::theme::{get_global_card_corner_radius, get_global_color};
 
 use crate::core::hachimi::{self, RaceDirectorWindowState};
 use crate::core::race_director::{self, FieldRow};
@@ -66,9 +66,26 @@ fn defeat_label(defeat: i32) -> Option<&'static str> {
 
 const GOOD: Color32 = Color32::from_rgb(103, 200, 120);
 const WARN: Color32 = Color32::from_rgb(230, 179, 60);
-const BAD: Color32 = Color32::from_rgb(220, 90, 90);
-const GOLD: Color32 = Color32::from_rgb(230, 190, 90);
-const DIM: Color32 = Color32::from_rgb(190, 190, 198);
+
+fn bad_color() -> Color32 {
+    egui_material3::theme::get_global_color("error")
+}
+
+fn accent_color() -> Color32 {
+    egui_material3::theme::get_global_color("primary")
+}
+
+fn dim_color() -> Color32 {
+    egui_material3::theme::get_global_color("onSurfaceVariant")
+}
+
+fn on_surface_color() -> Color32 {
+    egui_material3::theme::get_global_color("onSurface")
+}
+
+fn track_color() -> Color32 {
+    egui_material3::theme::get_global_color("surfaceContainerHighest")
+}
 
 fn stamina_color(frac: f32) -> Color32 {
     if frac > 0.5 {
@@ -76,12 +93,12 @@ fn stamina_color(frac: f32) -> Color32 {
     } else if frac > 0.25 {
         WARN
     } else {
-        BAD
+        bad_color()
     }
 }
 
 fn pbar(painter: &Painter, rect: Rect, frac: f32, color: Color32, label: &str) {
-    painter.rect_filled(rect, 3.0, Color32::from_rgb(38, 38, 44));
+    painter.rect_filled(rect, 3.0, track_color());
     let fill_w = rect.width() * frac.clamp(0.0, 1.0);
     if fill_w > 0.5 {
         painter.rect_filled(Rect::from_min_size(rect.min, Vec2::new(fill_w, rect.height())), 3.0, color);
@@ -91,14 +108,14 @@ fn pbar(painter: &Painter, rect: Rect, frac: f32, color: Color32, label: &str) {
         egui::Align2::CENTER_CENTER,
         label,
         egui::FontId::proportional((rect.height() * 0.72).max(9.0)),
-        Color32::WHITE,
+        on_surface_color(),
     );
 }
 
 /// Pace sparkline: x maps to race PROGRESS (`i / total`), so the line only fills the
 /// fraction of the race reached so far.
 fn spark(painter: &Painter, rect: Rect, samples: &[f32], total: usize, color: Color32) {
-    painter.rect_filled(rect, 3.0, Color32::from_rgb(38, 38, 44));
+    painter.rect_filled(rect, 3.0, track_color());
     if samples.len() < 2 {
         return;
     }
@@ -167,7 +184,7 @@ fn make_window(
     state: &RaceDirectorWindowState,
     opacity: f32,
 ) -> Window<'static> {
-    let cr = get_global_corner_radius().unwrap_or(8.0).max(8.0) as u8;
+    let cr = get_global_card_corner_radius().unwrap_or(8.0).round() as u8;
     let frame = egui::Frame::NONE
         .fill(window_fill(opacity))
         .stroke(Stroke::new(1.0_f32, get_global_color("outlineVariant")))
@@ -268,23 +285,33 @@ fn draw_row(ui: &mut egui::Ui, row: &FieldRow) {
     }
     let painter = ui.painter();
     if row.followed {
-        painter.rect_filled(rect, 3.0, Color32::from_rgb(70, 60, 30));
+        painter.rect_filled(rect, 3.0, accent_color().linear_multiply(0.22));
     } else if response.hovered() {
-        painter.rect_filled(rect, 3.0, Color32::from_rgb(50, 50, 56));
+        painter.rect_filled(rect, 3.0, on_surface_color().linear_multiply(0.08));
     }
 
     let chip_w = 24.0;
     let chip = Rect::from_min_size(rect.min, Vec2::new(chip_w, row_h));
-    let chip_col = if row.trend > 0 { GOOD } else if row.trend < 0 { BAD } else { Color32::from_gray(60) };
+    let chip_col = if row.trend > 0 {
+        GOOD
+    } else if row.trend < 0 {
+        bad_color()
+    } else {
+        track_color()
+    };
     painter.rect_filled(chip, 3.0, chip_col);
-    painter.text(chip.center(), egui::Align2::CENTER_CENTER, row.pos.to_string(), egui::FontId::proportional(13.0), Color32::WHITE);
+    painter.text(chip.center(), egui::Align2::CENTER_CENTER, row.pos.to_string(), egui::FontId::proportional(13.0), on_surface_color());
 
     let mut x = rect.min.x + chip_w + 6.0;
     let bar = Rect::from_min_size(Pos2::new(x, rect.min.y + 2.0), Vec2::new(4.0, row_h - 4.0));
     painter.rect_filled(bar, 1.0, style_color(row.style));
     x += 10.0;
 
-    let name_col = if row.followed { GOLD } else { Color32::from_gray(225) };
+    let name_col = if row.followed {
+        accent_color()
+    } else {
+        on_surface_color()
+    };
     painter.text(Pos2::new(x, rect.center().y), egui::Align2::LEFT_CENTER, &row.name, egui::FontId::proportional(13.0), name_col);
 
     let win_w = 46.0;
@@ -295,10 +322,14 @@ fn draw_row(ui: &mut egui::Ui, row: &FieldRow) {
 
     let gap_rect = Rect::from_min_size(Pos2::new(stam_rect.min.x - gap_w, rect.min.y), Vec2::new(gap_w, row_h));
     let gap_txt = if row.pos == 1 { "leader".to_owned() } else { format!("+{:.1}m", row.gap_leader) };
-    painter.text(gap_rect.center(), egui::Align2::CENTER_CENTER, gap_txt, egui::FontId::proportional(11.5), DIM);
+    painter.text(gap_rect.center(), egui::Align2::CENTER_CENTER, gap_txt, egui::FontId::proportional(11.5), dim_color());
 
     let win_rect = Rect::from_min_size(Pos2::new(gap_rect.min.x - win_w, rect.min.y), Vec2::new(win_w, row_h));
-    let win_col = if row.win > 0.3 { GOLD } else { DIM };
+    let win_col = if row.win > 0.3 {
+        accent_color()
+    } else {
+        dim_color()
+    };
     painter.text(win_rect.center(), egui::Align2::CENTER_CENTER, format!("{:.0}%", row.win * 100.0), egui::FontId::proportional(12.0), win_col);
 }
 
@@ -309,8 +340,8 @@ fn followed_panel(ctx: &Context, default_pos: Pos2, state: &RaceDirectorWindowSt
                 ui.small("Waiting for a race\u{2026}");
                 return;
             };
-            ui.heading(RichText::new(&tv.followed_name).color(GOLD));
-            ui.label(RichText::new(format!("Gate {}  \u{00b7}  {}", tv.followed.gate, style_label(tv.followed.running_style))).color(DIM));
+            ui.heading(RichText::new(&tv.followed_name).color(accent_color()));
+            ui.label(RichText::new(format!("Gate {}  \u{00b7}  {}", tv.followed.gate, style_label(tv.followed.running_style))).color(dim_color()));
 
             let f = tv.followed;
             let sta = if f.max_hp > 0.0 { (f.hp / f.max_hp).clamp(0.0, 1.0) } else { 0.0 };
@@ -319,11 +350,13 @@ fn followed_panel(ctx: &Context, default_pos: Pos2, state: &RaceDirectorWindowSt
             ui.label(format!("{:.1} m/s   {:.0} m covered", f.speed, f.distance));
 
             let follow = race_director::follow_state();
+            let accent = accent_color();
+            let bad = bad_color();
             let mut tags = Vec::new();
-            if f.spurt { tags.push(("SPURT", GOLD)); }
-            if f.exhausted { tags.push(("EXHAUSTED", BAD)); }
+            if f.spurt { tags.push(("SPURT", accent)); }
+            if f.exhausted { tags.push(("EXHAUSTED", bad)); }
             if f.fight { tags.push(("FIGHT", WARN)); }
-            if f.blocked { tags.push(("BOXED IN", BAD)); }
+            if f.blocked { tags.push(("BOXED IN", bad)); }
             if follow.kakari { tags.push(("KAKARI", WARN)); }
             if follow.downhill { tags.push(("DOWNHILL", GOOD)); }
             if !tags.is_empty() {
@@ -341,15 +374,15 @@ fn followed_panel(ctx: &Context, default_pos: Pos2, state: &RaceDirectorWindowSt
             }
 
             ui.separator();
-            ui.label(RichText::new("Pace").color(DIM).small());
+            ui.label(RichText::new("Pace").color(dim_color()).small());
             let trace = race_director::speed_trace();
             let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 48.0), egui::Sense::hover());
-            spark(ui.painter(), rect, &trace, race_director::PACE_BUCKETS, Color32::from_rgb(90, 170, 235));
+            spark(ui.painter(), rect, &trace, race_director::PACE_BUCKETS, accent_color());
 
             let feed = race_director::skill_feed();
             if !feed.is_empty() {
                 ui.separator();
-                ui.label(RichText::new("Skills").color(DIM).small());
+                ui.label(RichText::new("Skills").color(dim_color()).small());
                 ui.horizontal_wrapped(|ui| {
                     for (_, name, effect) in feed.iter().rev().take(6) {
                         let text = if effect.is_empty() { name.clone() } else { format!("{name} ({effect})") };
@@ -376,7 +409,11 @@ fn win_probability(ctx: &Context, default_pos: Pos2, state: &RaceDirectorWindowS
             for row in rows.iter().take(8) {
                 ui.horizontal(|ui| {
                     let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width() * 0.55, 16.0), egui::Sense::hover());
-                    let col = if row.followed { GOLD } else { style_color(row.style) };
+                    let col = if row.followed {
+                        accent_color()
+                    } else {
+                        style_color(row.style)
+                    };
                     pbar(ui.painter(), rect, row.win, col, &format!("{:.0}%", row.win * 100.0));
                     ui.label(&row.name);
                 });
@@ -395,20 +432,20 @@ fn predicted_positions(ctx: &Context, default_pos: Pos2, state: &RaceDirectorWin
                 ui.small("Waiting for a race\u{2026}");
                 return;
             }
-            ui.label(RichText::new("Precomputed by the server - not a guess.").color(DIM).small());
+            ui.label(RichText::new("Precomputed by the server - not a guess.").color(dim_color()).small());
             let min_t = rows.first().map(|r| r.time).unwrap_or(0.0);
             ui.style_mut().spacing.item_spacing.y = 3.0;
             egui::ScrollArea::vertical().show(ui, |ui| {
                 for row in &rows {
                     ui.horizontal(|ui| {
                         // FinishOrder is 0-based (0 = winner) in the raw data - +1 for display.
-                        ui.label(RichText::new(format!("{:>2}", row.order + 1)).color(GOLD).strong());
+                        ui.label(RichText::new(format!("{:>2}", row.order + 1)).color(accent_color()).strong());
                         ui.label(race_director::gate_name(row.gate));
                         let gap = row.time - min_t;
                         let gap_txt = if gap < 0.005 { "leader".to_owned() } else { format!("+{gap:.2}s") };
-                        ui.label(RichText::new(gap_txt).color(DIM).small());
+                        ui.label(RichText::new(gap_txt).color(dim_color()).small());
                         if let Some(reason) = defeat_label(row.defeat) {
-                            ui.label(RichText::new(reason).color(BAD).small());
+                            ui.label(RichText::new(reason).color(bad_color()).small());
                         }
                     });
                 }

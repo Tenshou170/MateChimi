@@ -1,5 +1,6 @@
 pub mod config;
 pub mod dialogs;
+mod fps;
 pub mod plugins;
 pub mod race_director_hud;
 pub mod tabs;
@@ -30,7 +31,6 @@ use egui_material3::{
     MaterialProgress, MaterialSelect, MaterialSlider, MaterialSnackbar, MaterialTextField,
     NavRailItem, SelectVariant, SnackBarBehavior,
 };
-use egui_scale::EguiScale;
 use fnv::FnvHashSet;
 use once_cell::sync::{Lazy, OnceCell};
 use rust_i18n::t;
@@ -101,20 +101,25 @@ pub struct Gui {
     pub input: egui::RawInput,
     pub gui_scale: f32,
     pub window_rounding: f32,
+    pub card_rounding: f32,
+    pub button_rounding: f32,
 
     pub finalized_scale: f32,
     pub start_time: Instant,
     pub prev_main_axis_size: i32,
-    last_fps_update: Instant,
-    tmp_frame_count: u32,
+    /// Ratio of DXGI backbuffer dimensions to Win32 `GetClientRect` dimensions.
+    /// `(1.0, 1.0)` on native Windows and Wine X11; can differ under XWayland or
+    /// native Wayland (`winewayland.drv`) with fractional scaling.
+    #[cfg(target_os = "windows")]
+    input_scale_x: f32,
+    #[cfg(target_os = "windows")]
+    input_scale_y: f32,
+    fps_counter: fps::FrameRateCounter,
     fps_text: String,
     last_focused: Option<egui::Id>,
     #[cfg(target_os = "android")]
     ime_cooldown: Option<Instant>,
-    /// Monotonic frame counter for the IME zombie check. Must be independent
-    /// of `tmp_frame_count`, which `update_fps` resets every 0.5 s — gating on
-    /// it made the check never fire below 40 FPS, leaving `IS_IME_VISIBLE`
-    /// stuck true (phantom IME padding + broken scrolling in every window).
+    /// Keep IME zombie checks independent from the rolling FPS sample window.
     #[cfg(target_os = "android")]
     ime_frame_tick: u32,
 
@@ -455,10 +460,14 @@ impl Gui {
             theme_mode: config.ui_theme_mode,
             contrast_level: config.ui_contrast_level,
             scheme_mode: config.ui_color_scheme_mode,
+            palette_variant: config.ui_palette_variant,
             manual_colors: &config.ui_manual_colors,
             surface_alpha: config.ui_surface_alpha,
             window_rounding: config.ui_window_rounding,
-            rounding_mode: config.ui_rounding_mode,
+            card_rounding: config
+                .effective_ui_card_rounding()
+                .clamp(0.0, crate::core::theme::MAX_CARD_CORNER_RADIUS),
+            button_rounding: config.ui_button_rounding,
         };
         if let Some(json) = crate::core::theme::apply_seed(&context, params, &hachimi.game.data_dir)
         {
@@ -485,12 +494,23 @@ impl Gui {
             context,
             input: egui::RawInput::default(),
             gui_scale: 1.0,
-            window_rounding: config.ui_window_rounding,
+            window_rounding: config
+                .ui_window_rounding
+                .clamp(0.0, crate::core::theme::MAX_WINDOW_CORNER_RADIUS),
+            card_rounding: config
+                .effective_ui_card_rounding()
+                .clamp(0.0, crate::core::theme::MAX_CARD_CORNER_RADIUS),
+            button_rounding: config
+                .ui_button_rounding
+                .clamp(0.0, crate::core::theme::MAX_BUTTON_CORNER_RADIUS),
             finalized_scale: 1.0,
             start_time: now,
             prev_main_axis_size: 1,
-            last_fps_update: now,
-            tmp_frame_count: 0,
+            #[cfg(target_os = "windows")]
+            input_scale_x: 1.0,
+            #[cfg(target_os = "windows")]
+            input_scale_y: 1.0,
+            fps_counter: fps::FrameRateCounter::default(),
             fps_text: "FPS: 0".to_string(),
             last_focused: None,
             #[cfg(target_os = "android")]
@@ -595,10 +615,9 @@ impl Gui {
             TextStyle::Small,
             FontId::new(11.0, FontFamily::Proportional),
         );
-        style.text_styles.insert(
-            TextStyle::Body,
-            FontId::new(14.0, FontFamily::Proportional),
-        );
+        style
+            .text_styles
+            .insert(TextStyle::Body, FontId::new(14.0, FontFamily::Proportional));
         style.text_styles.insert(
             TextStyle::Button,
             FontId::new(14.0, FontFamily::Proportional),
@@ -621,46 +640,34 @@ impl Gui {
             width.min(height)
         };
 
+        let cfg = Hachimi::instance().config.load();
+        let gui_scale = cfg.gui_scale;
         let enable_gui_landscape_ratio = {
             #[cfg(target_os = "windows")]
             {
-                Hachimi::instance()
-                    .config
-                    .load()
-                    .windows
-                    .enable_gui_landscape_ratio
+                cfg.windows.enable_gui_landscape_ratio
             }
             #[cfg(target_os = "android")]
             {
-                Hachimi::instance()
-                    .config
-                    .load()
-                    .android
-                    .enable_gui_landscape_ratio
+                cfg.android.enable_gui_landscape_ratio
             }
         };
         let gui_landscape_ratio = {
             #[cfg(target_os = "windows")]
             {
-                Hachimi::instance()
-                    .config
-                    .load()
-                    .windows
-                    .gui_landscape_ratio
+                cfg.windows.gui_landscape_ratio
             }
             #[cfg(target_os = "android")]
             {
-                Hachimi::instance()
-                    .config
-                    .load()
-                    .android
-                    .gui_landscape_ratio
+                cfg.android.gui_landscape_ratio
             }
         };
+        drop(cfg);
 
-        let pixels_per_point = compute_pixels_per_point(
+        let pixels_per_point = compute_pixels_per_point_scaled(
             width,
             height,
+            gui_scale,
             gui_landscape_ratio,
             enable_gui_landscape_ratio,
         );
@@ -686,25 +693,42 @@ impl Gui {
         self.prev_main_axis_size = main_axis_size;
     }
 
+    #[cfg(target_os = "windows")]
+    pub fn set_input_scale(&mut self, scale_x: f32, scale_y: f32) {
+        self.input_scale_x = if scale_x.is_finite() && scale_x > 0.0 {
+            scale_x
+        } else {
+            1.0
+        };
+        self.input_scale_y = if scale_y.is_finite() && scale_y > 0.0 {
+            scale_y
+        } else {
+            1.0
+        };
+    }
+
+    #[cfg(target_os = "windows")]
+    pub fn input_scale(&self) -> (f32, f32) {
+        (self.input_scale_x, self.input_scale_y)
+    }
+
     fn take_input(&mut self) -> egui::RawInput {
         #[cfg(target_os = "windows")]
         {
-            let zoom_factor = self.context.zoom_factor();
-            crate::windows::wnd_hook::drain_pending_gui_events(&mut self.input, zoom_factor);
+            let zoom_factor = self.context.zoom_factor().max(0.01);
+            let pos_scale = egui::Vec2::new(
+                self.input_scale_x / zoom_factor,
+                self.input_scale_y / zoom_factor,
+            );
+            crate::windows::wnd_hook::drain_pending_gui_events(&mut self.input, pos_scale);
         }
         self.input.time = Some(self.start_time.elapsed().as_secs_f64());
         self.input.take()
     }
 
     fn update_fps(&mut self) {
-        let delta = self.last_fps_update.elapsed().as_secs_f64();
-        if delta > 0.5 {
-            let fps = (self.tmp_frame_count as f64 * (0.5 / delta) * 2.0).round();
+        if let Some(fps) = self.fps_counter.tick(Instant::now()) {
             self.fps_text = t!("menu.fps_text", fps = fps).into_owned();
-            self.tmp_frame_count = 1;
-            self.last_fps_update = Instant::now();
-        } else {
-            self.tmp_frame_count += 1;
         }
     }
 
@@ -810,11 +834,7 @@ impl Gui {
                                 0,
                             ) as usize;
                         cache.now_loading_is_shown =
-                            crate::il2cpp::symbols::get_method_addr_cached(
-                                nl_class,
-                                c"IsShown",
-                                0,
-                            );
+                            crate::il2cpp::symbols::get_method_addr_cached(nl_class, c"IsShown", 0);
                     }
 
                     cache
@@ -974,9 +994,9 @@ impl Gui {
 
             let surface_container = get_global_color("surfaceContainer");
             let on_surface_variant = get_global_color("onSurfaceVariant");
-            let cr = egui_material3::theme::get_global_corner_radius()
+            let cr = egui_material3::theme::get_global_card_corner_radius()
                 .unwrap_or(8.0)
-                .max(8.0) as u8;
+                .round() as u8;
 
             // Apply surface_alpha for Overlay and Full modes.
             let hachimi_cfg = crate::core::Hachimi::instance().config.load();
@@ -1048,7 +1068,7 @@ impl Gui {
                                         MaterialSlider::new(&mut current, 0.0..=total)
                                             .show_value(false)
                                             .show_value_indicator(true)
-                                            .compact()
+                                            .size(egui_material3::slider::SliderSize::ExtraSmall)
                                             .width(slider_w),
                                     );
                                     if res.drag_started() {
@@ -1175,9 +1195,9 @@ impl Gui {
         let scale = get_scale(ctx);
         let surface_container = get_global_color("surfaceContainer");
         let on_surface_variant = get_global_color("onSurfaceVariant");
-        let cr = egui_material3::theme::get_global_corner_radius()
+        let cr = egui_material3::theme::get_global_card_corner_radius()
             .unwrap_or(8.0)
-            .max(8.0) as u8;
+            .round() as u8;
 
         let hachimi_cfg = crate::core::Hachimi::instance().config.load();
         let fill = match hachimi_cfg.ui_translucency_mode {
@@ -1285,7 +1305,7 @@ impl Gui {
                             let slider = MaterialSlider::new(&mut current, 0.0..=max_time)
                                 .show_value(false)
                                 .show_value_indicator(true)
-                                .compact()
+                                .size(egui_material3::slider::SliderSize::ExtraSmall)
                                 .width(slider_w);
                             let res = if interactable {
                                 ui.add(slider)
@@ -1485,10 +1505,12 @@ impl Gui {
                     theme_mode: config.ui_theme_mode,
                     contrast_level: config.ui_contrast_level,
                     scheme_mode: config.ui_color_scheme_mode,
+                    palette_variant: config.ui_palette_variant,
                     manual_colors: &config.ui_manual_colors,
                     surface_alpha: config.ui_surface_alpha,
                     window_rounding: config.ui_window_rounding,
-                    rounding_mode: config.ui_rounding_mode,
+                    card_rounding: config.effective_ui_card_rounding(),
+                    button_rounding: config.ui_button_rounding,
                 };
                 crate::core::theme::apply_seed(
                     &self.context,
@@ -1501,36 +1523,49 @@ impl Gui {
         self.update_fps();
         let input = self.take_input();
 
-        let live_scale = Hachimi::instance().config.load().gui_scale;
-        if self.gui_scale != live_scale {
+        // Scaling is applied exclusively via `pixels_per_point` in
+        // `set_screen_size` to avoid cumulative `egui::Style::scale` drift.
+        let live_scale = 1.0_f32;
+        if (self.gui_scale - live_scale).abs() > f32::EPSILON {
             self.gui_scale = live_scale;
             if !self.context.is_using_pointer() {
                 self.finalized_scale = live_scale;
             }
-
-            self.context.style_mut(|style| {
-                style.spacing.button_padding = egui::Vec2::new(8.0, 5.0);
-                style.interaction.selectable_labels = false;
-                if live_scale != 1.0 {
-                    style.scale(live_scale);
-                }
-            });
         }
 
-        let live_rounding = Hachimi::instance().config.load().ui_window_rounding;
-        if (self.window_rounding - live_rounding).abs() > f32::EPSILON
+        let live_config = Hachimi::instance().config.load();
+        let live_window_rounding = live_config
+            .ui_window_rounding
+            .clamp(0.0, crate::core::theme::MAX_WINDOW_CORNER_RADIUS);
+        let live_card_rounding = live_config
+            .effective_ui_card_rounding()
+            .clamp(0.0, crate::core::theme::MAX_CARD_CORNER_RADIUS);
+        let live_button_rounding = live_config
+            .ui_button_rounding
+            .clamp(0.0, crate::core::theme::MAX_BUTTON_CORNER_RADIUS);
+        if (self.window_rounding - live_window_rounding).abs() > f32::EPSILON
+            || (self.card_rounding - live_card_rounding).abs() > f32::EPSILON
+            || (self.button_rounding - live_button_rounding).abs() > f32::EPSILON
             || self.gui_scale != live_scale
         {
-            self.window_rounding = live_rounding;
-            egui_material3::theme::set_global_corner_radius(Some(live_rounding));
-            let cr = egui::CornerRadius::same(live_rounding.round() as u8);
+            self.window_rounding = live_window_rounding;
+            self.card_rounding = live_card_rounding;
+            self.button_rounding = live_button_rounding;
+            egui_material3::theme::set_global_corner_radius(Some(live_window_rounding));
+            egui_material3::theme::set_global_corner_scope(
+                egui_material3::theme::ShapeCornerScope::Windows,
+            );
+            egui_material3::theme::set_global_card_corner_radius(Some(live_card_rounding));
+            egui_material3::theme::set_global_button_corner_radius(Some(live_button_rounding));
+            let window_cr = egui::CornerRadius::same(live_window_rounding.round() as u8);
+            let button_cr = egui::CornerRadius::same(live_button_rounding.round() as u8);
             self.context.style_mut(|s| {
-                s.visuals.window_corner_radius = cr;
-                s.visuals.widgets.noninteractive.corner_radius = cr;
-                s.visuals.widgets.inactive.corner_radius = cr;
-                s.visuals.widgets.hovered.corner_radius = cr;
-                s.visuals.widgets.active.corner_radius = cr;
-                s.visuals.widgets.open.corner_radius = cr;
+                s.visuals.window_corner_radius = window_cr;
+                s.visuals.widgets.noninteractive.corner_radius = button_cr;
+                s.visuals.widgets.inactive.corner_radius = button_cr;
+                s.visuals.widgets.hovered.corner_radius = button_cr;
+                s.visuals.widgets.active.corner_radius = button_cr;
+                s.visuals.widgets.open.corner_radius = button_cr;
             });
         }
 
@@ -1855,13 +1890,10 @@ impl Gui {
             .interactable(false)
             .show(ctx, |ui| {
                 let cfg = Hachimi::instance().config.load();
-                let rounding = cfg.ui_window_rounding;
-                let corner_radius = match cfg.ui_rounding_mode {
-                    hachimi::UiRoundingMode::All | hachimi::UiRoundingMode::Cards => {
-                        rounding * scale
-                    }
-                    hachimi::UiRoundingMode::Windows => 12.0 * scale,
-                };
+                let corner_radius = cfg
+                    .effective_ui_card_rounding()
+                    .clamp(0.0, crate::core::theme::MAX_CARD_CORNER_RADIUS)
+                    * scale;
 
                 let splash_base = get_global_color("surfaceContainerHigh");
                 let outline_color = get_global_color("outlineVariant");
@@ -1907,7 +1939,7 @@ impl Gui {
                     ))
                     .show(ui, |ui| {
                         let screen_w = ctx.content_rect().width();
-                        let card_w = (screen_w * 0.78).min(260.0 * scale);
+                        let card_w = (screen_w * 0.72).min(238.0 * scale);
                         ui.set_width(card_w);
 
                         // Use centered layout so logo stays vertically centered
@@ -1934,31 +1966,7 @@ impl Gui {
                                     ui.with_layout(
                                         egui::Layout::right_to_left(egui::Align::Center),
                                         |ui| {
-                                            let version_bg = get_global_color("primaryContainer");
-                                            let version_fg = get_global_color("onPrimaryContainer");
-
-                                            egui::Frame::NONE
-                                                .fill(egui::Color32::from_rgba_unmultiplied(
-                                                    version_bg.r(),
-                                                    version_bg.g(),
-                                                    version_bg.b(),
-                                                    180,
-                                                ))
-                                                .corner_radius(egui::CornerRadius::same(99))
-                                                .inner_margin(egui::Margin::symmetric(
-                                                    (6.0 * scale) as i8,
-                                                    (2.0 * scale) as i8,
-                                                ))
-                                                .show(ui, |ui| {
-                                                    ui.add(egui::Label::new(
-                                                        egui::RichText::new(env!(
-                                                            "HACHIMI_DISPLAY_VERSION"
-                                                        ))
-                                                        .color(version_fg)
-                                                        .size(9.5 * scale)
-                                                        .strong(),
-                                                    ));
-                                                });
+                                            version_pill(ui, scale);
                                         },
                                     );
                                 });
@@ -2003,364 +2011,400 @@ impl Gui {
                 }
             }
 
-            let panel_res = egui::SidePanel::left(
-                egui::Id::new("hachimi_menu").with(salt.to_bits()),
-            )
-            .min_width(min_w)
-            .max_width(max_w)
-            .default_width((240.0 * scale).min(screen_w * 0.75))
-            .show_animated(ctx, self.show_menu, |ui| {
-                let (safe_top, _) = get_safe_insets(ctx);
-                if safe_top > 0.0 {
-                    ui.add_space(safe_top);
-                }
+            let panel_res =
+                egui::SidePanel::left(egui::Id::new("hachimi_menu").with(salt.to_bits()))
+                    .min_width(min_w)
+                    .max_width(max_w)
+                    .default_width((240.0 * scale).min(screen_w * 0.75))
+                    .show_animated(ctx, self.show_menu, |ui| {
+                        let (safe_top, _) = get_safe_insets(ctx);
+                        if safe_top > 0.0 {
+                            ui.add_space(safe_top);
+                        }
 
-                ui.with_layout(egui::Layout::top_down_justified(egui::Align::TOP), |ui| {
-                    ui.spacing_mut().item_spacing.y = 6.0 * scale;
+                        ui.with_layout(egui::Layout::top_down_justified(egui::Align::TOP), |ui| {
+                            ui.spacing_mut().item_spacing.y = 6.0 * scale;
 
-                    ui.add_space(4.0 * scale);
-
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 10.0 * scale;
-
-                        let logo_size = 40.0 * scale;
-                        ui.add(Self::icon_2x(ctx).fit_to_exact_size(egui::Vec2::splat(logo_size)));
-
-                        ui.vertical(|ui| {
-                            ui.spacing_mut().item_spacing.y = 3.0 * scale;
-
-                            ui.add(egui::Label::new(
-                                egui::RichText::new("MateChimi")
-                                    .size(15.0 * scale)
-                                    .strong()
-                                    .color(get_global_color("onSurface")),
-                            ));
-
-                            {
-                                let version_bg = get_global_color("primaryContainer");
-                                let version_fg = get_global_color("onPrimaryContainer");
-                                egui::Frame::NONE
-                                    .fill(egui::Color32::from_rgba_unmultiplied(
-                                        version_bg.r(),
-                                        version_bg.g(),
-                                        version_bg.b(),
-                                        180,
-                                    ))
-                                    .corner_radius(egui::CornerRadius::same(99))
-                                    .inner_margin(egui::Margin::symmetric(
-                                        (6.0 * scale) as i8,
-                                        (2.0 * scale) as i8,
-                                    ))
-                                    .show(ui, |ui| {
-                                        ui.add(egui::Label::new(
-                                            egui::RichText::new(env!("HACHIMI_DISPLAY_VERSION"))
-                                                .color(version_fg)
-                                                .size(10.0 * scale)
-                                                .strong(),
-                                        ));
-                                    });
-                            }
+                            ui.add_space(4.0 * scale);
 
                             ui.horizontal(|ui| {
-                                ui.spacing_mut().item_spacing.x = 4.0 * scale;
-                                let icon_rt =
-                                    |glyph: &str| egui::RichText::new(glyph).size(18.0 * scale);
-                                if ui.add(MaterialButton::text(icon_rt("\u{e887}"))).clicked() {
-                                    show_window = Some(Box::new(AboutWindow::new()));
-                                }
-                                if ui.add(MaterialButton::text(icon_rt("\u{e5cd}"))).clicked() {
-                                    self.show_menu = false;
-                                    self.menu_anim_time = None;
-                                }
-                            });
-                        });
-                    });
+                                ui.spacing_mut().item_spacing.x = 10.0 * scale;
 
-                    ui.add_space(4.0 * scale);
-
-                    if ui
-                        .add(MaterialButton::filled(t!("menu.check_for_updates")))
-                        .clicked()
-                    {
-                        Hachimi::instance()
-                            .updater
-                            .clone()
-                            .check_for_updates(false, |_| {});
-                    }
-
-                    ui.add_space(4.0 * scale);
-
-                    egui::ScrollArea::vertical()
-                        .id_salt("sidebar_menu_scroll")
-                        .show(ui, |ui| {
-                            ui.set_width(ui.available_width());
-
-                            section_heading(ui, t!("menu.stats_heading").into_owned());
-                            section_group_frame().show(ui, |ui| {
-                                ui.spacing_mut().item_spacing.y = 4.0 * scale;
-                                ui.add(egui::Label::new(
-                                    egui::RichText::new(&self.fps_text)
-                                        .color(get_global_color("onSurfaceVariant"))
-                                        .size(12.0 * scale),
-                                ));
-                                ui.add(egui::Label::new(
-                                    egui::RichText::new(t!(
-                                        "menu.localize_dict_entries",
-                                        count = localize_dict_count
-                                    ))
-                                    .color(get_global_color("onSurfaceVariant"))
-                                    .size(12.0 * scale),
-                                ));
-                                ui.add(egui::Label::new(
-                                    egui::RichText::new(t!(
-                                        "menu.hashed_dict_entries",
-                                        count = hashed_dict_count
-                                    ))
-                                    .color(get_global_color("onSurfaceVariant"))
-                                    .size(12.0 * scale),
-                                ));
-                            });
-
-                            section_heading(ui, t!("menu.config_heading").into_owned());
-                            if ConfigEditor::list_tile_button(ui, t!("menu.open_config_editor")) {
-                                show_window = Some(Box::new(ConfigEditor::new()));
-                            }
-                            if ConfigEditor::list_tile_button(ui, t!("menu.reload_config")) {
-                                hachimi.reload_config();
-                                show_notification = Some(t!("notification.config_reloaded"));
-                            }
-                            if ConfigEditor::list_tile_button(ui, t!("menu.open_first_time_setup"))
-                            {
-                                show_window = Some(Box::new(FirstTimeSetupWindow::new()));
-                            }
-                            if ConfigEditor::list_tile_button(
-                                ui,
-                                t!("menu.change_translation_repo"),
-                            ) {
-                                show_window = Some(Box::new(RepoSwitcherWindow::new()));
-                            }
-
-                            section_heading(ui, t!("menu.graphics_heading").into_owned());
-                            let mut current_target_fps =
-                                hachimi.target_fps.load(atomic::Ordering::Relaxed);
-                            if current_target_fps <= 0 {
-                                current_target_fps = 30;
-                            }
-                            self.menu_fps_value = current_target_fps as f32;
-
-                            let slider_res = ConfigEditor::list_tile_slider(
-                                ui,
-                                t!("menu.fps_label"),
-                                &mut self.menu_fps_value,
-                                30.0..=240.0,
-                                1.0,
-                                0,
-                            );
-                            if slider_res.changed() {
-                                let clamped = (self.menu_fps_value as i32).clamp(30, 240);
-                                self.menu_fps_value = clamped as f32;
-
-                                hachimi.target_fps.store(clamped, atomic::Ordering::Relaxed);
-                                Thread::main_thread().schedule(Self::apply_target_fps);
-                            }
-                            if slider_res.lost_focus() {
-                                self.menu_fps_value = self.menu_fps_value.clamp(30.0, 240.0);
-                            }
-
-                            #[cfg(target_os = "windows")]
-                            {
-                                self.menu_vsync_value =
-                                    hachimi.vsync_count.load(atomic::Ordering::Relaxed);
-                                let prev_value = self.menu_vsync_value;
-                                let t_default = t!("default");
-                                let t_off = t!("off");
-                                let t_on = t!("on");
-                                let choices = &[
-                                    (-1, t_default.as_ref()),
-                                    (0, t_off.as_ref()),
-                                    (1, t_on.as_ref()),
-                                    (2, "1/2"),
-                                    (3, "1/3"),
-                                    (4, "1/4"),
-                                ];
-                                ConfigEditor::list_tile_combo(
-                                    ui,
-                                    t!("menu.vsync_label"),
-                                    "menu_vsync",
-                                    &mut self.menu_vsync_value,
-                                    choices,
+                                let logo_size = 40.0 * scale;
+                                ui.add(
+                                    Self::icon_2x(ctx)
+                                        .fit_to_exact_size(egui::Vec2::splat(logo_size)),
                                 );
-                                if prev_value != self.menu_vsync_value {
-                                    let mut new_config = (**hachimi.config.load()).clone();
-                                    new_config.windows.vsync_count = self.menu_vsync_value;
-                                    if let Err(e) = hachimi.save_and_reload_config(new_config) {
-                                        error!("{}", e);
-                                    }
-                                    Thread::main_thread().schedule(|| {
-                                        QualitySettings::set_vSyncCount(1);
-                                    });
-                                }
 
-                                let mut topmost =
-                                    hachimi.config.load().windows.window_always_on_top;
-                                if ConfigEditor::list_tile_switch(
-                                    ui,
-                                    t!("menu.stay_on_top"),
-                                    &mut topmost,
-                                    true,
-                                )
-                                .changed()
-                                {
-                                    let mut new_config = (**hachimi.config.load()).clone();
-                                    new_config.windows.window_always_on_top = topmost;
-                                    if let Err(e) = hachimi.save_and_reload_config(new_config) {
-                                        error!("{}", e);
-                                    }
-                                    Thread::main_thread().schedule(|| {
-                                        let topmost = Hachimi::instance()
-                                            .window_always_on_top
-                                            .load(atomic::Ordering::Relaxed);
-                                        unsafe {
-                                            _ = crate::windows::utils::set_window_topmost(
-                                                crate::windows::wnd_hook::get_target_hwnd(),
-                                                topmost,
-                                            );
+                                ui.vertical(|ui| {
+                                    ui.spacing_mut().item_spacing.y = 3.0 * scale;
+
+                                    ui.add(egui::Label::new(
+                                        egui::RichText::new("MateChimi")
+                                            .size(15.0 * scale)
+                                            .strong()
+                                            .color(get_global_color("onSurface")),
+                                    ));
+
+                                    version_pill(ui, scale);
+
+                                    ui.horizontal(|ui| {
+                                        ui.spacing_mut().item_spacing.x = 4.0 * scale;
+                                        let icon_rt = |glyph: &str| {
+                                            egui::RichText::new(glyph).size(18.0 * scale)
+                                        };
+                                        if ui
+                                            .add(
+                                                MaterialButton::text(icon_rt("\u{e887}"))
+                                                    .label(t!("about.title").to_string()),
+                                            )
+                                            .clicked()
+                                        {
+                                            show_window = Some(Box::new(AboutWindow::new()));
+                                        }
+                                        if ui
+                                            .add(
+                                                MaterialButton::text(icon_rt("\u{e5cd}"))
+                                                    .label(t!("menu.close_menu_label").to_string()),
+                                            )
+                                            .clicked()
+                                        {
+                                            self.show_menu = false;
+                                            self.menu_anim_time = None;
                                         }
                                     });
-                                }
+                                });
+                            });
 
-                                let mut discord_rpc = hachimi.config.load().windows.discord_rpc;
-                                if ConfigEditor::list_tile_switch(
-                                    ui,
-                                    t!("menu.discord_rpc"),
-                                    &mut discord_rpc,
-                                    true,
+                            ui.add_space(4.0 * scale);
+
+                            if ui
+                                .add(
+                                    MaterialButton::filled(t!("menu.check_for_updates"))
+                                        .content_align(egui::Align::Min),
                                 )
-                                .changed()
-                                {
-                                    let mut new_config = (**hachimi.config.load()).clone();
-                                    new_config.windows.discord_rpc = discord_rpc;
-                                    if let Err(e) = hachimi.save_and_reload_config(new_config) {
-                                        error!("{}", e);
+                                .clicked()
+                            {
+                                Hachimi::instance()
+                                    .updater
+                                    .clone()
+                                    .check_for_updates(false, |_| {});
+                            }
+
+                            ui.add_space(4.0 * scale);
+
+                            egui::ScrollArea::vertical()
+                                .id_salt("sidebar_menu_scroll")
+                                .show(ui, |ui| {
+                                    ui.set_width(ui.available_width());
+
+                                    section_heading(ui, t!("menu.stats_heading").into_owned());
+                                    settings_card(ui, |ui| {
+                                        ui.spacing_mut().item_spacing.y = 4.0 * scale;
+                                        ui.add(egui::Label::new(
+                                            egui::RichText::new(&self.fps_text)
+                                                .color(get_global_color("onSurfaceVariant"))
+                                                .size(12.0 * scale),
+                                        ));
+                                        ui.add(egui::Label::new(
+                                            egui::RichText::new(t!(
+                                                "menu.localize_dict_entries",
+                                                count = localize_dict_count
+                                            ))
+                                            .color(get_global_color("onSurfaceVariant"))
+                                            .size(12.0 * scale),
+                                        ));
+                                        ui.add(egui::Label::new(
+                                            egui::RichText::new(t!(
+                                                "menu.hashed_dict_entries",
+                                                count = hashed_dict_count
+                                            ))
+                                            .color(get_global_color("onSurfaceVariant"))
+                                            .size(12.0 * scale),
+                                        ));
+                                    });
+
+                                    section_heading(ui, t!("menu.config_heading").into_owned());
+                                    if ConfigEditor::list_tile_button(
+                                        ui,
+                                        t!("menu.open_config_editor"),
+                                    ) {
+                                        show_window = Some(Box::new(ConfigEditor::new()));
                                     }
-                                    if discord_rpc {
-                                        std::thread::Builder::new()
-                                            .name("discord_rpc_toggle".into())
-                                            .spawn(|| {
-                                                if let Err(e) = crate::windows::discord::start_rpc()
-                                                {
-                                                    warn!("Failed to start Discord RPC: {}", e);
+                                    if ConfigEditor::list_tile_button(ui, t!("menu.reload_config"))
+                                    {
+                                        hachimi.reload_config();
+                                        show_notification =
+                                            Some(t!("notification.config_reloaded"));
+                                    }
+                                    if ConfigEditor::list_tile_button(
+                                        ui,
+                                        t!("menu.open_first_time_setup"),
+                                    ) {
+                                        show_window = Some(Box::new(FirstTimeSetupWindow::new()));
+                                    }
+                                    if ConfigEditor::list_tile_button(
+                                        ui,
+                                        t!("menu.change_translation_repo"),
+                                    ) {
+                                        show_window = Some(Box::new(RepoSwitcherWindow::new()));
+                                    }
+
+                                    section_heading(ui, t!("menu.graphics_heading").into_owned());
+                                    let mut current_target_fps =
+                                        hachimi.target_fps.load(atomic::Ordering::Relaxed);
+                                    if current_target_fps <= 0 {
+                                        current_target_fps = 30;
+                                    }
+                                    self.menu_fps_value = current_target_fps as f32;
+
+                                    let slider_res = ConfigEditor::list_tile_slider(
+                                        ui,
+                                        t!("menu.fps_label"),
+                                        &mut self.menu_fps_value,
+                                        30.0..=240.0,
+                                        1.0,
+                                        0,
+                                    );
+                                    if slider_res.changed() {
+                                        let clamped = (self.menu_fps_value as i32).clamp(30, 240);
+                                        self.menu_fps_value = clamped as f32;
+
+                                        hachimi
+                                            .target_fps
+                                            .store(clamped, atomic::Ordering::Relaxed);
+                                        Thread::main_thread().schedule(Self::apply_target_fps);
+                                    }
+                                    if slider_res.lost_focus() {
+                                        self.menu_fps_value =
+                                            self.menu_fps_value.clamp(30.0, 240.0);
+                                    }
+
+                                    #[cfg(target_os = "windows")]
+                                    {
+                                        self.menu_vsync_value =
+                                            hachimi.vsync_count.load(atomic::Ordering::Relaxed);
+                                        let prev_value = self.menu_vsync_value;
+                                        let t_default = t!("default");
+                                        let t_off = t!("off");
+                                        let t_on = t!("on");
+                                        let choices = &[
+                                            (-1, t_default.as_ref()),
+                                            (0, t_off.as_ref()),
+                                            (1, t_on.as_ref()),
+                                            (2, "1/2"),
+                                            (3, "1/3"),
+                                            (4, "1/4"),
+                                        ];
+                                        ConfigEditor::list_tile_combo(
+                                            ui,
+                                            t!("menu.vsync_label"),
+                                            "menu_vsync",
+                                            &mut self.menu_vsync_value,
+                                            choices,
+                                        );
+                                        if prev_value != self.menu_vsync_value {
+                                            let mut new_config = (**hachimi.config.load()).clone();
+                                            new_config.windows.vsync_count = self.menu_vsync_value;
+                                            if let Err(e) =
+                                                hachimi.save_and_reload_config(new_config)
+                                            {
+                                                error!("{}", e);
+                                            }
+                                            Thread::main_thread().schedule(|| {
+                                                QualitySettings::set_vSyncCount(1);
+                                            });
+                                        }
+
+                                        let mut topmost =
+                                            hachimi.config.load().windows.window_always_on_top;
+                                        if ConfigEditor::list_tile_switch(
+                                            ui,
+                                            t!("menu.stay_on_top"),
+                                            &mut topmost,
+                                            true,
+                                        )
+                                        .changed()
+                                        {
+                                            let mut new_config = (**hachimi.config.load()).clone();
+                                            new_config.windows.window_always_on_top = topmost;
+                                            if let Err(e) =
+                                                hachimi.save_and_reload_config(new_config)
+                                            {
+                                                error!("{}", e);
+                                            }
+                                            Thread::main_thread().schedule(|| {
+                                                let topmost = Hachimi::instance()
+                                                    .window_always_on_top
+                                                    .load(atomic::Ordering::Relaxed);
+                                                unsafe {
+                                                    _ = crate::windows::utils::set_window_topmost(
+                                                        crate::windows::wnd_hook::get_target_hwnd(),
+                                                        topmost,
+                                                    );
+                                                }
+                                            });
+                                        }
+
+                                        let mut discord_rpc =
+                                            hachimi.config.load().windows.discord_rpc;
+                                        if ConfigEditor::list_tile_switch(
+                                            ui,
+                                            t!("menu.discord_rpc"),
+                                            &mut discord_rpc,
+                                            true,
+                                        )
+                                        .changed()
+                                        {
+                                            let mut new_config = (**hachimi.config.load()).clone();
+                                            new_config.windows.discord_rpc = discord_rpc;
+                                            if let Err(e) =
+                                                hachimi.save_and_reload_config(new_config)
+                                            {
+                                                error!("{}", e);
+                                            }
+                                            if discord_rpc {
+                                                std::thread::Builder::new()
+                                                    .name("discord_rpc_toggle".into())
+                                                    .spawn(|| {
+                                                        if let Err(e) =
+                                                            crate::windows::discord::start_rpc()
+                                                        {
+                                                            warn!(
+                                                                "Failed to start Discord RPC: {}",
+                                                                e
+                                                            );
+                                                        }
+                                                    })
+                                                    .ok();
+                                            } else if let Err(e) =
+                                                crate::windows::discord::stop_rpc()
+                                            {
+                                                error!("{}", e);
+                                            }
+                                        }
+                                    }
+
+                                    #[cfg(target_os = "android")]
+                                    {
+                                        let mut keep_screen_on =
+                                            hachimi.config.load().android.keep_screen_on;
+                                        if ConfigEditor::list_tile_switch(
+                                            ui,
+                                            t!("menu.keep_screen_on"),
+                                            &mut keep_screen_on,
+                                            true,
+                                        )
+                                        .changed()
+                                        {
+                                            let mut new_config = (**hachimi.config.load()).clone();
+                                            new_config.android.keep_screen_on = keep_screen_on;
+                                            if let Err(e) =
+                                                hachimi.save_and_reload_config(new_config)
+                                            {
+                                                error!("{}", e);
+                                            }
+                                        }
+                                    }
+                                    ui.add_space(8.0 * scale);
+
+                                    section_heading(
+                                        ui,
+                                        t!("menu.translation_heading").into_owned(),
+                                    );
+                                    if ConfigEditor::list_tile_button(
+                                        ui,
+                                        t!("menu.reload_localized_data"),
+                                    ) {
+                                        hachimi.load_localized_data();
+                                        show_notification =
+                                            Some(t!("notification.localized_data_reloaded"));
+                                    }
+                                    if ConfigEditor::list_tile_button(
+                                        ui,
+                                        t!("menu.tl_check_for_updates"),
+                                    ) {
+                                        hachimi.tl_updater.skip_update(None);
+                                        hachimi.tl_updater.clone().check_for_updates(false, false);
+                                    }
+                                    if ConfigEditor::list_tile_button(
+                                        ui,
+                                        t!("menu.tl_check_for_updates_pedantic"),
+                                    ) {
+                                        hachimi.tl_updater.skip_update(None);
+                                        hachimi.tl_updater.clone().check_for_updates(true, false);
+                                    }
+                                    if hachimi.config.load().translation_repo_index_mod.is_some() {
+                                        if ConfigEditor::list_tile_button(
+                                            ui,
+                                            t!("menu.tl_check_for_addon_updates_pedantic"),
+                                        ) {
+                                            hachimi.tl_updater.skip_update(None);
+                                            hachimi
+                                                .tl_updater
+                                                .clone()
+                                                .check_for_mod_updates_only(true, false);
+                                        }
+                                    }
+                                    if hachimi.config.load().translator_mode {
+                                        if ConfigEditor::list_tile_button(
+                                            ui,
+                                            t!("menu.dump_localize_dict"),
+                                        ) {
+                                            Thread::main_thread().schedule(|| {
+                                                let mut gui =
+                                                    Gui::instance().unwrap().lock().unwrap();
+                                                match crate::core::utils::dump_localize_dict() {
+                                                    Ok(_) => gui.show_notification(&t!(
+                                                        "notification.saved_localize_dump"
+                                                    )),
+                                                    Err(e) => gui.show_notification(&e.to_string()),
                                                 }
                                             })
-                                            .ok();
-                                    } else if let Err(e) = crate::windows::discord::stop_rpc() {
-                                        error!("{}", e);
-                                    }
-                                }
-                            }
-
-                            #[cfg(target_os = "android")]
-                            {
-                                let mut keep_screen_on =
-                                    hachimi.config.load().android.keep_screen_on;
-                                if ConfigEditor::list_tile_switch(
-                                    ui,
-                                    t!("menu.keep_screen_on"),
-                                    &mut keep_screen_on,
-                                    true,
-                                )
-                                .changed()
-                                {
-                                    let mut new_config = (**hachimi.config.load()).clone();
-                                    new_config.android.keep_screen_on = keep_screen_on;
-                                    if let Err(e) = hachimi.save_and_reload_config(new_config) {
-                                        error!("{}", e);
-                                    }
-                                }
-                            }
-                            ui.add_space(8.0 * scale);
-
-                            section_heading(ui, t!("menu.translation_heading").into_owned());
-                            if ConfigEditor::list_tile_button(ui, t!("menu.reload_localized_data"))
-                            {
-                                hachimi.load_localized_data();
-                                show_notification =
-                                    Some(t!("notification.localized_data_reloaded"));
-                            }
-                            if ConfigEditor::list_tile_button(ui, t!("menu.tl_check_for_updates")) {
-                                hachimi.tl_updater.skip_update(None);
-                                hachimi.tl_updater.clone().check_for_updates(false, false);
-                            }
-                            if ConfigEditor::list_tile_button(
-                                ui,
-                                t!("menu.tl_check_for_updates_pedantic"),
-                            ) {
-                                hachimi.tl_updater.skip_update(None);
-                                hachimi.tl_updater.clone().check_for_updates(true, false);
-                            }
-                            if hachimi.config.load().translation_repo_index_mod.is_some() {
-                                if ConfigEditor::list_tile_button(
-                                    ui,
-                                    t!("menu.tl_check_for_addon_updates_pedantic"),
-                                ) {
-                                    hachimi.tl_updater.skip_update(None);
-                                    hachimi
-                                        .tl_updater
-                                        .clone()
-                                        .check_for_mod_updates_only(true, false);
-                                }
-                            }
-                            if hachimi.config.load().translator_mode {
-                                if ConfigEditor::list_tile_button(ui, t!("menu.dump_localize_dict"))
-                                {
-                                    Thread::main_thread().schedule(|| {
-                                        let mut gui = Gui::instance().unwrap().lock().unwrap();
-                                        match crate::core::utils::dump_localize_dict() {
-                                            Ok(_) => gui.show_notification(&t!(
-                                                "notification.saved_localize_dump"
-                                            )),
-                                            Err(e) => gui.show_notification(&e.to_string()),
                                         }
-                                    })
-                                }
-                                #[cfg(target_os = "android")]
-                                if ConfigEditor::list_tile_button(ui, t!("menu.dump_meta_file")) {
-                                    Thread::main_thread().schedule(|| {
-                                        let mut gui = Gui::instance().unwrap().lock().unwrap();
-                                        match crate::core::utils::dump_meta_file() {
-                                            Ok(_) => gui.show_notification(&t!(
-                                                "notification.saved_meta_dump"
-                                            )),
-                                            Err(e) => gui.show_notification(&e.to_string()),
+                                        #[cfg(target_os = "android")]
+                                        if ConfigEditor::list_tile_button(
+                                            ui,
+                                            t!("menu.dump_meta_file"),
+                                        ) {
+                                            Thread::main_thread().schedule(|| {
+                                                let mut gui =
+                                                    Gui::instance().unwrap().lock().unwrap();
+                                                match crate::core::utils::dump_meta_file() {
+                                                    Ok(_) => gui.show_notification(&t!(
+                                                        "notification.saved_meta_dump"
+                                                    )),
+                                                    Err(e) => gui.show_notification(&e.to_string()),
+                                                }
+                                            })
                                         }
-                                    })
-                                }
-                            }
-                            ui.add_space(8.0 * scale);
+                                    }
+                                    ui.add_space(8.0 * scale);
 
-                            let plugin_items = get_plugin_menu_items();
-                            if !plugin_items.is_empty() {
-                                section_heading(ui, "Plugins".to_owned());
-                                for item in plugin_items {
-                                    let icon = get_plugin_menu_icon(&item.label);
-                                    // Build label text: prepend icon image as a richtext
-                                    // inline prefix isn't supported cleanly, so we keep the
-                                    // icon as a leading image but size it to the button's
-                                    // text line height and float it inside a full-width row.
-                                    let clicked = if let Some(icon) = icon {
-                                        // Full-width row: fixed icon on the left, button
-                                        // fills the remaining width. Compute btn_avail
-                                        // from available_width() at this point (before any
-                                        // horizontal layout consumes space).
-                                        let icon_size = 16.0 * scale;
-                                        let gap = 6.0 * scale;
-                                        let btn_w =
-                                            (ui.available_width() - icon_size - gap).max(0.0);
-                                        ui.vertical(|ui| {
-                                            let clicked = ui
-                                                .horizontal(|ui| {
-                                                    ui.spacing_mut().item_spacing.x = gap;
-                                                    ui.allocate_ui_with_layout(
+                                    let plugin_items = get_plugin_menu_items();
+                                    if !plugin_items.is_empty() {
+                                        section_heading(ui, "Plugins".to_owned());
+                                        for item in plugin_items {
+                                            let icon = get_plugin_menu_icon(&item.label);
+                                            // Build label text: prepend icon image as a richtext
+                                            // inline prefix isn't supported cleanly, so we keep the
+                                            // icon as a leading image but size it to the button's
+                                            // text line height and float it inside a full-width row.
+                                            let clicked = if let Some(icon) = icon {
+                                                // Full-width row: fixed icon on the left, button
+                                                // fills the remaining width. Compute btn_avail
+                                                // from available_width() at this point (before any
+                                                // horizontal layout consumes space).
+                                                let icon_size = 16.0 * scale;
+                                                let gap = 6.0 * scale;
+                                                let btn_w =
+                                                    (ui.available_width() - icon_size - gap)
+                                                        .max(0.0);
+                                                ui.vertical(|ui| {
+                                                    let clicked = ui
+                                                        .horizontal(|ui| {
+                                                            ui.spacing_mut().item_spacing.x = gap;
+                                                            ui.allocate_ui_with_layout(
                                                         egui::Vec2::splat(icon_size),
                                                         egui::Layout::centered_and_justified(
                                                             egui::Direction::TopDown,
@@ -2376,187 +2420,209 @@ impl Gui {
                                                             );
                                                         },
                                                     );
-                                                    ui.add(
-                                                        MaterialButton::filled_tonal(&item.label)
-                                                            .min_size(egui::vec2(
-                                                                btn_w,
-                                                                LIST_TILE_H * scale,
-                                                            )),
-                                                    )
-                                                    .clicked()
+                                                            ui.add(
+                                                                MaterialButton::filled_tonal(
+                                                                    &item.label,
+                                                                )
+                                                                .min_size(egui::vec2(
+                                                                    btn_w,
+                                                                    LIST_TILE_H * scale,
+                                                                )),
+                                                            )
+                                                            .clicked()
+                                                        })
+                                                        .inner;
+                                                    ui.add_space(2.0 * scale);
+                                                    clicked
                                                 })
-                                                .inner;
-                                            ui.add_space(2.0 * scale);
-                                            clicked
-                                        })
-                                        .inner
-                                    } else {
-                                        ConfigEditor::list_tile_button(ui, &item.label)
-                                    };
-                                    if clicked {
-                                        if let Some(callback) = item.callback {
-                                            let _ = panic::catch_unwind(AssertUnwindSafe(|| {
-                                                callback(item.userdata as *mut c_void);
-                                            }))
-                                            .inspect_err(|_| {
-                                                error!(
+                                                .inner
+                                            } else {
+                                                ConfigEditor::list_tile_button(ui, &item.label)
+                                            };
+                                            if clicked {
+                                                if let Some(callback) = item.callback {
+                                                    let _ = panic::catch_unwind(AssertUnwindSafe(
+                                                        || {
+                                                            callback(item.userdata as *mut c_void);
+                                                        },
+                                                    ))
+                                                    .inspect_err(|_| {
+                                                        error!(
                                                     "plugin menu item callback panicked: {}",
                                                     item.label
                                                 );
-                                            });
-                                        }
-                                    }
-                                }
-                                ui.add_space(8.0 * scale);
-                            }
-
-                            let plugin_sections = get_plugin_menu_sections();
-                            if !plugin_sections.is_empty() {
-                                for section in plugin_sections {
-                                    if let Some(title) = section.title.clone() {
-                                        // Plugin section heading: matches section_heading()
-                                        // style (primary, 17sp, bold) with optional inline icon.
-                                        let icon = section.icon.clone();
-                                        ui.add_space(12.0 * scale);
-                                        ui.horizontal(|ui| {
-                                            ui.spacing_mut().item_spacing.x = 6.0 * scale;
-                                            if let Some(icon) = icon {
-                                                ui.add(
-                                                    egui::Image::new((icon.uri, icon.bytes))
-                                                        .fit_to_exact_size(egui::Vec2::splat(
-                                                            17.0 * scale,
-                                                        )),
-                                                );
+                                                    });
+                                                }
                                             }
-                                            ui.add(egui::Label::new(
-                                                egui::RichText::new(title)
-                                                    .color(get_global_color("primary"))
-                                                    .family(egui::FontFamily::Proportional)
-                                                    .size(17.0 * scale)
-                                                    .strong(),
-                                            ));
-                                        });
-                                        ui.add_space(6.0 * scale);
-                                    } else {
-                                        // Anonymous section (no title) — still needs a top
-                                        // gap to separate it from the previous section/items.
-                                        ui.add_space(12.0 * scale);
+                                        }
+                                        ui.add_space(8.0 * scale);
                                     }
-                                    let _ = panic::catch_unwind(AssertUnwindSafe(|| {
-                                        (section.callback)(
-                                            ui as *mut _ as *mut c_void,
-                                            section.userdata as *mut c_void,
+
+                                    let plugin_sections = get_plugin_menu_sections();
+                                    if !plugin_sections.is_empty() {
+                                        for section in plugin_sections {
+                                            if let Some(title) = section.title.clone() {
+                                                // Plugin section heading: matches section_heading()
+                                                // style (primary, 17sp, bold) with optional inline icon.
+                                                let icon = section.icon.clone();
+                                                ui.add_space(12.0 * scale);
+                                                ui.horizontal(|ui| {
+                                                    ui.spacing_mut().item_spacing.x = 6.0 * scale;
+                                                    if let Some(icon) = icon {
+                                                        ui.add(
+                                                            egui::Image::new((
+                                                                icon.uri, icon.bytes,
+                                                            ))
+                                                            .fit_to_exact_size(egui::Vec2::splat(
+                                                                17.0 * scale,
+                                                            )),
+                                                        );
+                                                    }
+                                                    ui.add(egui::Label::new(
+                                                        egui::RichText::new(title)
+                                                            .color(get_global_color("primary"))
+                                                            .family(egui::FontFamily::Proportional)
+                                                            .size(17.0 * scale)
+                                                            .strong(),
+                                                    ));
+                                                });
+                                                ui.add_space(6.0 * scale);
+                                            } else {
+                                                // Anonymous section (no title) — still needs a top
+                                                // gap to separate it from the previous section/items.
+                                                ui.add_space(12.0 * scale);
+                                            }
+                                            let _ = panic::catch_unwind(AssertUnwindSafe(|| {
+                                                (section.callback)(
+                                                    ui as *mut _ as *mut c_void,
+                                                    section.userdata as *mut c_void,
+                                                );
+                                            }))
+                                            .inspect_err(|_| {
+                                                error!("plugin menu section callback panicked");
+                                            });
+                                            // Consistent 8dp gap after each section's content,
+                                            // matching the built-in sections' trailing rhythm.
+                                            ui.add_space(8.0 * scale);
+                                        }
+                                    }
+
+                                    ui.add_space(12.0 * scale);
+                                    {
+                                        let error = get_global_color("error");
+                                        let galley = ui.painter().layout_no_wrap(
+                                            t!("menu.danger_zone_heading").into_owned(),
+                                            egui::FontId::proportional(17.0 * scale),
+                                            error,
                                         );
-                                    }))
-                                    .inspect_err(|_| {
-                                        error!("plugin menu section callback panicked");
-                                    });
-                                    // Consistent 8dp gap after each section's content,
-                                    // matching the built-in sections' trailing rhythm.
-                                    ui.add_space(8.0 * scale);
-                                }
-                            }
-
-                            ui.add_space(12.0 * scale);
-                            {
-                                let error = get_global_color("error");
-                                let galley = ui.painter().layout_no_wrap(
-                                    t!("menu.danger_zone_heading").into_owned(),
-                                    egui::FontId::proportional(17.0 * scale),
-                                    error,
-                                );
-                                let (resp, painter) = ui.allocate_painter(
-                                    egui::vec2(ui.available_width(), galley.size().y + 8.0 * scale),
-                                    egui::Sense::hover(),
-                                );
-                                painter.galley(
-                                    egui::pos2(
-                                        resp.rect.min.x + LIST_TILE_PAD_H,
-                                        resp.rect.min.y
-                                            + (resp.rect.height() - galley.size().y) / 2.0,
-                                    ),
-                                    galley,
-                                    error,
-                                );
-                            }
-                            ui.add_space(4.0 * scale);
-                            let dz_corner_radius = ui.visuals().window_corner_radius;
-                            egui::Frame::NONE
-                                .fill(get_global_color("errorContainer"))
-                                .corner_radius(dz_corner_radius)
-                                .inner_margin(egui::Margin::symmetric(
-                                    (10.0 * scale) as i8,
-                                    (6.0 * scale) as i8,
-                                ))
-                                .show(ui, |ui| {
-                                    ui.set_width(ui.available_width());
-                                    // Reset to non-justified layout — the parent
-                                    // top_down_justified layout would otherwise
-                                    // stretch inter-character spacing to fill width.
-                                    ui.style_mut().override_text_style = None;
-                                    ui.with_layout(
-                                        egui::Layout::top_down(egui::Align::Min),
-                                        |ui| {
-                                            ui.add(
-                                                egui::Label::new(
-                                                    egui::RichText::new(t!(
-                                                        "menu.danger_zone_warning"
-                                                    ))
-                                                    .color(get_global_color("onErrorContainer"))
-                                                    .family(egui::FontFamily::Proportional)
-                                                    .size(11.5 * scale),
-                                                )
-                                                .wrap(),
+                                        let (resp, painter) = ui.allocate_painter(
+                                            egui::vec2(
+                                                ui.available_width(),
+                                                galley.size().y + 8.0 * scale,
+                                            ),
+                                            egui::Sense::hover(),
+                                        );
+                                        painter.galley(
+                                            egui::pos2(
+                                                resp.rect.min.x + LIST_TILE_PAD_H,
+                                                resp.rect.min.y
+                                                    + (resp.rect.height() - galley.size().y) / 2.0,
+                                            ),
+                                            galley,
+                                            error,
+                                        );
+                                    }
+                                    ui.add_space(4.0 * scale);
+                                    let dz_corner_radius =
+                                        egui_material3::theme::get_global_card_corner_radius()
+                                            .unwrap_or(12.0);
+                                    egui::Frame::NONE
+                                        .fill(get_global_color("errorContainer"))
+                                        .corner_radius(dz_corner_radius)
+                                        .inner_margin(egui::Margin::symmetric(
+                                            (10.0 * scale) as i8,
+                                            (6.0 * scale) as i8,
+                                        ))
+                                        .show(ui, |ui| {
+                                            ui.set_width(ui.available_width());
+                                            // Reset to non-justified layout — the parent
+                                            // top_down_justified layout would otherwise
+                                            // stretch inter-character spacing to fill width.
+                                            ui.style_mut().override_text_style = None;
+                                            ui.with_layout(
+                                                egui::Layout::top_down(egui::Align::Min),
+                                                |ui| {
+                                                    ui.add(
+                                                        egui::Label::new(
+                                                            egui::RichText::new(t!(
+                                                                "menu.danger_zone_warning"
+                                                            ))
+                                                            .color(get_global_color(
+                                                                "onErrorContainer",
+                                                            ))
+                                                            .family(egui::FontFamily::Proportional)
+                                                            .size(11.5 * scale),
+                                                        )
+                                                        .wrap(),
+                                                    );
+                                                },
                                             );
-                                        },
-                                    );
+                                        });
+                                    ui.add_space(6.0 * scale);
+
+                                    if ConfigEditor::list_tile_button_danger(
+                                        ui,
+                                        t!("menu.soft_restart"),
+                                    ) {
+                                        show_window = Some(Box::new(SimpleYesNoDialog::new(
+                                            &t!("confirm_dialog_title"),
+                                            &t!("soft_restart_confirm_content"),
+                                            |ok| {
+                                                if !ok {
+                                                    return;
+                                                }
+                                                Thread::main_thread().schedule(|| {
+                                                    GameSystem::SoftwareReset(
+                                                        GameSystem::instance(),
+                                                    );
+                                                });
+                                            },
+                                        )));
+                                    }
+                                    #[cfg(not(target_os = "windows"))]
+                                    if ConfigEditor::list_tile_button_danger(
+                                        ui,
+                                        t!("menu.open_in_game_browser"),
+                                    ) {
+                                        show_window = Some(Box::new(SimpleYesNoDialog::new(
+                                            &t!("confirm_dialog_title"),
+                                            &t!("in_game_browser_confirm_content"),
+                                            |ok| {
+                                                if !ok {
+                                                    return;
+                                                }
+                                                Thread::main_thread().schedule(|| {
+                                                    WebViewManager::quick_open(
+                                                        &t!("browser_dialog_title"),
+                                                        &Hachimi::instance()
+                                                            .config
+                                                            .load()
+                                                            .open_browser_url,
+                                                    );
+                                                });
+                                            },
+                                        )));
+                                    }
+                                    if ConfigEditor::list_tile_button(ui, t!("menu.toggle_game_ui"))
+                                    {
+                                        Thread::main_thread().schedule(Self::toggle_game_ui);
+                                    }
+
+                                    let (_, safe_bottom) = get_safe_insets(ui.ctx());
+                                    ui.add_space((16.0 * scale) + safe_bottom);
                                 });
-                            ui.add_space(6.0 * scale);
-
-                            if ConfigEditor::list_tile_button_danger(ui, t!("menu.soft_restart")) {
-                                show_window = Some(Box::new(SimpleYesNoDialog::new(
-                                    &t!("confirm_dialog_title"),
-                                    &t!("soft_restart_confirm_content"),
-                                    |ok| {
-                                        if !ok {
-                                            return;
-                                        }
-                                        Thread::main_thread().schedule(|| {
-                                            GameSystem::SoftwareReset(GameSystem::instance());
-                                        });
-                                    },
-                                )));
-                            }
-                            #[cfg(not(target_os = "windows"))]
-                            if ConfigEditor::list_tile_button_danger(
-                                ui,
-                                t!("menu.open_in_game_browser"),
-                            ) {
-                                show_window = Some(Box::new(SimpleYesNoDialog::new(
-                                    &t!("confirm_dialog_title"),
-                                    &t!("in_game_browser_confirm_content"),
-                                    |ok| {
-                                        if !ok {
-                                            return;
-                                        }
-                                        Thread::main_thread().schedule(|| {
-                                            WebViewManager::quick_open(
-                                                &t!("browser_dialog_title"),
-                                                &Hachimi::instance().config.load().open_browser_url,
-                                            );
-                                        });
-                                    },
-                                )));
-                            }
-                            if ConfigEditor::list_tile_button(ui, t!("menu.toggle_game_ui")) {
-                                Thread::main_thread().schedule(Self::toggle_game_ui);
-                            }
-
-                            let (_, safe_bottom) = get_safe_insets(ui.ctx());
-                            ui.add_space((16.0 * scale) + safe_bottom);
                         });
-                });
-            });
+                    });
 
             if let Some(inner) = &panel_res {
                 let current_width = inner.response.rect.width();
@@ -2654,7 +2720,7 @@ impl Gui {
             .variant(SelectVariant::Outlined)
             .placeholder(selected)
             .width(col_w)
-            .small();
+            .compact(!cfg!(target_os = "android"));
         for (idx, choice) in choices.iter().enumerate() {
             select = select.option(idx, choice.1);
         }
@@ -2810,7 +2876,14 @@ impl Gui {
                                     .hint_text(t!("search_filter")),
                             );
 
-                            if ui.add(MaterialButton::text("\u{e5cd}").small()).clicked() {
+                            if ui
+                                .add(
+                                    MaterialButton::text("\u{e5cd}")
+                                        .small()
+                                        .label(t!("config_editor.clear_search").to_string()),
+                                )
+                                .clicked()
+                            {
                                 search_term.clear();
                             }
                         });
@@ -2955,13 +3028,10 @@ impl Gui {
                 let screen_w = ctx.content_rect().width();
                 let card_width = (screen_w * 0.78).min(260.0 * scale);
                 let cfg = Hachimi::instance().config.load();
-                let rounding = cfg.ui_window_rounding;
-                let corner_radius = match cfg.ui_rounding_mode {
-                    hachimi::UiRoundingMode::All | hachimi::UiRoundingMode::Cards => {
-                        rounding * scale
-                    }
-                    hachimi::UiRoundingMode::Windows => 12.0 * scale,
-                };
+                let corner_radius = cfg
+                    .effective_ui_card_rounding()
+                    .clamp(0.0, crate::core::theme::MAX_CARD_CORNER_RADIUS)
+                    * scale;
                 let pad_h = 12.0 * scale;
                 let pad_v = 8.0 * scale; // Align with splash card
                 let is_downloading = Hachimi::instance().tl_updater.is_downloading();
@@ -3086,11 +3156,10 @@ impl Gui {
             // Max-width is capped so long text wraps rather than the bar overflowing.
             let max_w = (ctx.content_rect().width() - 32.0 * scale).max(120.0 * scale);
             let cfg = Hachimi::instance().config.load();
-            let rounding = cfg.ui_window_rounding;
-            let corner_radius = match cfg.ui_rounding_mode {
-                hachimi::UiRoundingMode::All | hachimi::UiRoundingMode::Cards => rounding * scale,
-                hachimi::UiRoundingMode::Windows => 4.0 * scale,
-            };
+            let corner_radius = cfg
+                .ui_window_rounding
+                .clamp(0.0, crate::core::theme::MAX_WINDOW_CORNER_RADIUS)
+                * scale;
             let (_, safe_bottom) = get_safe_insets(ctx);
             let inner = egui::Area::new(egui::Id::new("snackbar").with(s.id))
                 .order(egui::Order::Foreground)
@@ -3235,6 +3304,16 @@ impl Gui {
     }
 
     pub fn show_window(&mut self, app_window: BoxedAppWindow) {
+        if let Some(key) = app_window.singleton_key() {
+            if self
+                .windows
+                .iter()
+                .any(|window| window.singleton_key() == Some(key))
+            {
+                return;
+            }
+        }
+
         self.top_layer = None;
         self.pending_top_window_id = app_window.window_id();
         self.windows.push(app_window);
@@ -3285,6 +3364,10 @@ const CONFIG_NAV_ITEMS: &[NavRailItem] = &[
 ];
 
 impl AppWindow for ConfigEditor {
+    fn singleton_key(&self) -> Option<&'static str> {
+        Some("config_editor")
+    }
+
     fn run(&mut self, ctx: &egui::Context) -> bool {
         let scale = get_scale(ctx);
         let portrait = is_portrait(ctx);
@@ -3404,7 +3487,14 @@ impl ConfigEditor {
                         },
                     );
                     if has_clear {
-                        if ui.add(MaterialButton::text("\u{e5cd}").small()).clicked() {
+                        if ui
+                            .add(
+                                MaterialButton::text("\u{e5cd}")
+                                    .small()
+                                    .label(t!("config_editor.clear_search").to_string()),
+                            )
+                            .clicked()
+                        {
                             search_term.clear();
                         }
                     }
@@ -3445,6 +3535,7 @@ impl ConfigEditor {
         egui::ScrollArea::vertical()
             .id_salt("portrait_body_scroll")
             .max_height(scroll_h)
+            .auto_shrink([false, false])
             .show(ui, |ui| {
                 ui.set_width(avail_w);
                 egui::Frame::NONE
@@ -3474,35 +3565,41 @@ impl ConfigEditor {
                     .tab_with_icon(strip_icon(&t!("config_editor.advanced_tab")), "\u{e869}")
                     .width(content_w)
                     .height(tab_h)
-                    .id_salt("config_editor_tabs_portrait"),
+                    .compact(true)
+                    .id_salt("config_editor_tabs_portrait")
+                    .transparent(),
             );
         });
         self.current_tab = ConfigEditorTab::from_index(tab_idx);
 
         ui.add_space(6.0 * scale);
 
-        ui.with_layout(egui::Layout::left_to_right(egui::Align::Min), |ui| {
-            let error_col = get_global_color("error");
-            if ui
-                .add(
-                    MaterialButton::text(t!("config_editor.restore_defaults"))
-                        .truncate()
-                        .text_color(error_col),
-                )
-                .clicked()
-            {
-                *reset_clicked = true;
-            }
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
-                if ui.add(MaterialButton::outlined(t!("cancel"))).clicked() {
-                    *open2 = false;
-                }
-                if ui.add(MaterialButton::filled(t!("save"))).clicked() {
-                    *save_clicked = true;
-                    *open2 = false;
-                }
+        egui::Frame::NONE
+            .inner_margin(egui::Margin::symmetric((8.0 * scale) as i8, 0))
+            .show(ui, |ui| {
+                ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                    let error_col = get_global_color("error");
+                    if ui
+                        .add(
+                            MaterialButton::text(t!("config_editor.restore_defaults"))
+                                .truncate()
+                                .text_color(error_col),
+                        )
+                        .clicked()
+                    {
+                        *reset_clicked = true;
+                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.add(MaterialButton::outlined(t!("cancel"))).clicked() {
+                            *open2 = false;
+                        }
+                        if ui.add(MaterialButton::filled(t!("save"))).clicked() {
+                            *save_clicked = true;
+                            *open2 = false;
+                        }
+                    });
+                });
             });
-        });
     }
 
     // ── Landscape layout ─────────────────────────────────────────────────────
@@ -3534,6 +3631,7 @@ impl ConfigEditor {
                 let mut tab_idx = self.current_tab.as_index();
                 let (_, changed) = MaterialNavigationRail::new(&mut tab_idx, CONFIG_NAV_ITEMS)
                     .compact(true)
+                    .center_items(true)
                     .width(rail_w)
                     .show(ui);
                 if changed {
@@ -3573,23 +3671,24 @@ impl ConfigEditor {
         ui.advance_cursor_after_rect(body_rect);
         ui.add_space(4.0 * scale);
 
-        // Action bar
-        ui.separator();
-        ui.add_space(4.0 * scale);
-
-        ui.with_layout(egui::Layout::left_to_right(egui::Align::Min), |ui| {
-            let error_col = get_global_color("error");
-            if ui
-                .add(
-                    MaterialButton::text(t!("config_editor.restore_defaults"))
-                        .truncate()
-                        .text_color(error_col),
-                )
-                .clicked()
-            {
-                *reset_clicked = true;
-            }
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+        // Action bar (centralized symmetrical footer)
+        window_action_bar(
+            ui,
+            scale,
+            |ui| {
+                let error_col = get_global_color("error");
+                if ui
+                    .add(
+                        MaterialButton::text(t!("config_editor.restore_defaults"))
+                            .truncate()
+                            .text_color(error_col),
+                    )
+                    .clicked()
+                {
+                    *reset_clicked = true;
+                }
+            },
+            |ui| {
                 if ui.add(MaterialButton::outlined(t!("cancel"))).clicked() {
                     *open2 = false;
                 }
@@ -3597,9 +3696,35 @@ impl ConfigEditor {
                     *save_clicked = true;
                     *open2 = false;
                 }
-            });
-        });
+            },
+        );
     }
+}
+
+fn version_pill(ui: &mut egui::Ui, scale: f32) {
+    let version_bg = get_global_color("primaryContainer");
+    let version_fg = get_global_color("onPrimaryContainer");
+    let bg = egui::Color32::from_rgba_unmultiplied(
+        version_bg.r(),
+        version_bg.g(),
+        version_bg.b(),
+        180,
+    );
+    let galley = ui.painter().layout_no_wrap(
+        env!("HACHIMI_DISPLAY_VERSION").to_owned(),
+        egui::FontId::proportional(9.5 * scale),
+        version_fg,
+    );
+    let pad = egui::vec2(6.0 * scale, 2.0 * scale);
+    let size = galley.size() + pad * 2.0;
+    let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+    ui.painter()
+        .rect_filled(rect, egui::CornerRadius::same(99), bg);
+    ui.painter().galley(
+        rect.center() - galley.size() * 0.5,
+        galley,
+        version_fg,
+    );
 }
 
 fn strip_icon(label: &str) -> &str {
@@ -3730,9 +3855,10 @@ pub fn custom_color_button_with_close(
 }
 
 #[doc(hidden)]
-pub fn compute_pixels_per_point(
+pub fn compute_pixels_per_point_scaled(
     width: i32,
     height: i32,
+    gui_scale: f32,
     gui_landscape_ratio: f32,
     enable_gui_landscape_ratio: bool,
 ) -> f32 {
@@ -3745,13 +3871,35 @@ pub fn compute_pixels_per_point(
 
     let landscape_adjust = if is_landscape { 2.2 / 3.0 } else { 1.0 };
 
-    let orientation_scale = if is_landscape && enable_gui_landscape_ratio {
-        gui_landscape_ratio
+    let orientation_scale = if is_landscape {
+        if enable_gui_landscape_ratio {
+            gui_landscape_ratio
+        } else {
+            1.0
+        }
+    } else if gui_scale.is_finite() && gui_scale > 0.0 {
+        gui_scale
     } else {
         1.0
     };
 
     main_axis_size as f32 * PIXELS_PER_POINT_RATIO * landscape_adjust * orientation_scale
+}
+
+#[doc(hidden)]
+pub fn compute_pixels_per_point(
+    width: i32,
+    height: i32,
+    gui_landscape_ratio: f32,
+    enable_gui_landscape_ratio: bool,
+) -> f32 {
+    compute_pixels_per_point_scaled(
+        width,
+        height,
+        1.0,
+        gui_landscape_ratio,
+        enable_gui_landscape_ratio,
+    )
 }
 
 #[cfg(test)]

@@ -60,26 +60,6 @@ pub struct LiveSliderCache {
     pub now_loading_is_shown: usize,
 }
 
-#[cfg(target_os = "windows")]
-pub fn wine_unavailable_hint(ui: &mut egui::Ui) {
-    // Use onSurfaceVariant at full opacity — it's already muted enough to read
-    // as secondary text, but light enough to be legible on dark backgrounds.
-    let color = egui_material3::theme::get_global_color("onSurfaceVariant");
-    ui.label(
-        egui::RichText::new(t!("config_editor.unavailable_wine_proton"))
-            .size(12.0)
-            .color(color)
-    );
-}
-
-#[cfg(target_os = "windows")]
-pub fn wine_unavailable_setting_label(ui: &mut egui::Ui, label: impl Into<egui::WidgetText>) {
-    ui.vertical(|ui| {
-        ui.label(label);
-        wine_unavailable_hint(ui);
-    });
-}
-
 pub struct TweenInOutWithDelay {
     tween_time: f32,
     delay_duration: f32,
@@ -228,7 +208,7 @@ pub fn config_editor_window_size(ctx: &egui::Context) -> egui::Vec2 {
     if is_portrait(ctx) {
         egui::vec2(
             (vp.width()  * 0.88).min(320.0 * scale),
-            (vp.height() * 0.78).min(440.0 * scale),
+            (vp.height() * 0.72).min(400.0 * scale),
         )
     } else {
         egui::vec2(
@@ -392,6 +372,7 @@ pub fn simple_window_layout(
     add_contents: impl FnOnce(&mut egui::Ui),
     add_buttons: impl FnOnce(&mut egui::Ui),
 ) {
+    let scale = get_scale(ui.ctx());
     let builder = egui::UiBuilder::new()
         .id(id)
         .layout(egui::Layout::top_down(egui::Align::Center).with_cross_justify(true));
@@ -407,9 +388,7 @@ pub fn simple_window_layout(
             },
         );
 
-        ui.separator();
-
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), add_buttons);
+        window_action_bar(ui, scale, |_| {}, add_buttons);
     });
 }
 
@@ -424,74 +403,56 @@ pub fn keybind_row(
     key_label: impl AsRef<str>,
     button_text: impl Into<egui::WidgetText>,
 ) -> bool {
-    ui.add(egui::Label::new(label).wrap());
-    let mut clicked = false;
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 8.0;
-        if ui.add(MaterialChip::assist(key_label.as_ref())).clicked() {
-            clicked = true;
-        }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.add(MaterialButton::outlined(button_text)).clicked() {
+    ui.vertical(|ui| {
+        ui.spacing_mut().item_spacing.y = OPTION_CONTROL_GAP;
+        ui.add(egui::Label::new(label).wrap());
+        let mut clicked = false;
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 8.0;
+            if ui.add(MaterialChip::assist(key_label.as_ref())).clicked() {
                 clicked = true;
             }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                let btn_h = if cfg!(target_os = "android") {
+                    LIST_TILE_H
+                } else {
+                    32.0
+                };
+                if ui
+                    .add(
+                        MaterialButton::outlined(button_text)
+                            .min_size(egui::vec2(0.0, btn_h)),
+                    )
+                    .clicked()
+                {
+                    clicked = true;
+                }
+            });
         });
-    });
-    clicked
+        clicked
+    })
+    .inner
 }
 
-/// Returns an `egui::Frame` styled as a grouped settings section:
-/// `surfaceContainerHigh` background, corner radius from theme (defaults to 12dp), 12×8 inner margin.
-/// Used by ThemeEditorWindow and any future settings sub-groups.
-pub fn section_group_frame() -> egui::Frame {
-    let cr = egui_material3::theme::get_global_corner_radius().unwrap_or(12.0);
-    egui::Frame::NONE
-        .fill(egui_material3::theme::get_global_color("surfaceContainerHigh"))
-        .corner_radius(cr)
-        .inner_margin(egui::Margin::symmetric(12, 8))
-}
-
-pub fn paginated_window_layout(
+/// Centralized MD3 window footer bar with a hairline divider, symmetrical
+/// horizontal padding, and vertically centered left/right button slots.
+pub fn window_action_bar(
     ui: &mut egui::Ui,
-    id: egui::Id,
-    i: &mut usize,
-    page_count: usize,
-    allow_next: bool,
-    add_page_content: impl FnOnce(&mut egui::Ui, usize),
-) -> bool {
-    let scale = get_scale(ui.ctx());
-    let mut open = true;
-
-    let builder = egui::UiBuilder::new()
-        .id(id)
-        .layout(egui::Layout::top_down(egui::Align::Center).with_cross_justify(true));
-
-    ui.scope_builder(builder, |ui| {
-        ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
-            add_page_content(ui, *i);
+    scale: f32,
+    left: impl FnOnce(&mut egui::Ui),
+    right: impl FnOnce(&mut egui::Ui),
+) {
+    ui.add_space(4.0 * scale);
+    ui.separator();
+    ui.add_space(6.0 * scale);
+    egui::Frame::NONE
+        .inner_margin(egui::Margin::symmetric((8.0 * scale) as i8, 0))
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                left(ui);
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), right);
+            });
         });
-
-        ui.add_space(4.0 * scale);
-        ui.separator();
-        ui.add_space(4.0 * scale);
-
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
-            if *i < page_count - 1 {
-                if allow_next && ui.add(MaterialButton::filled(t!("next"))).clicked() {
-                    *i += 1;
-                }
-            } else {
-                if ui.add(MaterialButton::filled(t!("done"))).clicked() {
-                    open = false;
-                }
-            }
-            if *i > 0 && ui.add(MaterialButton::outlined(t!("previous"))).clicked() {
-                *i -= 1;
-            }
-        });
-    });
-
-    open
 }
 
 pub fn async_request_ui_content<T: Send + Sync + 'static>(
@@ -572,10 +533,11 @@ pub fn async_request_ui_content<T: Send + Sync + 'static>(
     }
 }
 
-pub const STANDARD_SLIDER_WIDTH: f32 = 140.0;
-
 /// Minimum row height for a settings list-tile row.
-/// 34dp gives comfortable padding around controls in a compact overlay.
+/// Android uses a 48dp touch target; desktop keeps the compact overlay height.
+#[cfg(target_os = "android")]
+pub const LIST_TILE_H: f32 = 48.0;
+#[cfg(not(target_os = "android"))]
 pub const LIST_TILE_H: f32 = 34.0;
 
 /// Horizontal padding inside each list-tile row and the settings card.
@@ -624,24 +586,26 @@ pub fn section_space(ui: &mut egui::Ui, amount: f32) {
     }
 }
 
-/// Wraps `add_contents` in an MD3 "settings card" — a rounded rect with
-/// `surfaceContainerLow` background and `12dp` corner radius.
-///
-/// Use this to group logically related settings rows, matching the Jetpack
-/// Compose `Card` pattern used in modern Android settings screens.
+/// Wraps related settings rows in a Config Editor-style tonal surface card.
 pub fn settings_card(ui: &mut egui::Ui, add_contents: impl FnOnce(&mut egui::Ui)) {
-    let surface_low     = egui_material3::theme::get_global_color("surfaceContainerLow");
-    let outline_variant = egui_material3::theme::get_global_color("outlineVariant");
-    let cr = egui_material3::theme::get_global_corner_radius();
+    let surface_high = egui_material3::theme::get_global_color("surfaceContainerHigh");
+    let outline = egui_material3::theme::get_global_color("outlineVariant");
+    let cr = egui_material3::theme::get_global_card_corner_radius().unwrap_or(16.0);
 
     egui::Frame::NONE
-        .fill(surface_low)
-        .stroke(egui::Stroke::new(1.0_f32, outline_variant))
-        .corner_radius(egui::CornerRadius::same(cr.unwrap_or(12.0) as u8))
-        .inner_margin(egui::Margin { left: 0, right: 0, top: 4, bottom: 4 })
-        .show(ui, add_contents);
+        .fill(surface_high)
+        .stroke(egui::Stroke::new(
+            1.0_f32,
+            outline.linear_multiply(egui_material3::tokens::accent_alpha::BORDER),
+        ))
+        .corner_radius(cr)
+        .inner_margin(egui::Margin::symmetric(12, 8))
+        .show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = OPTION_ROW_GAP;
+            add_contents(ui);
+        });
 
-    ui.add_space(8.0);
+    ui.add_space(OPTION_ROW_GAP);
 }
 
 pub fn slider_with_input(
@@ -748,9 +712,20 @@ pub fn get_enum_options(class_name: &std::ffi::CStr) -> Vec<String> {
 
 pub trait AppWindow {
     fn run(&mut self, ctx: &egui::Context) -> bool;
-    fn plugin_window_id(&self) -> Option<i32> { None }
-    fn set_plugin_window_close_callback(&mut self, _callback: Option<crate::core::gui::PluginWindowCloseCallback>) {}
-    fn window_id(&self) -> Option<egui::Id> { None }
+    fn plugin_window_id(&self) -> Option<i32> {
+        None
+    }
+    fn set_plugin_window_close_callback(
+        &mut self,
+        _callback: Option<crate::core::gui::PluginWindowCloseCallback>,
+    ) {
+    }
+    fn window_id(&self) -> Option<egui::Id> {
+        None
+    }
+    fn singleton_key(&self) -> Option<&'static str> {
+        None
+    }
 }
 pub type BoxedWindow = Box<dyn AppWindow + Send>;
 

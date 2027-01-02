@@ -1,8 +1,6 @@
 use super::collapsible_section;
 use crate::core::gui::config::ConfigEditor;
 #[allow(unused_imports)]
-use crate::core::gui::utils::grid_control_w;
-#[allow(unused_imports)]
 use egui_material3::*;
 use rust_i18n::t;
 use crate::core::capabilities::{self, Capability};
@@ -75,8 +73,10 @@ pub fn render(editor: &ConfigEditor, config: &mut crate::core::hachimi::Config, 
                     if *smaa == SmaaQuality::Off {
                         *smaa_temporal = false;
                     }
-                    ui.add_enabled_ui(*smaa != SmaaQuality::Off, |ui| {
-                        ConfigEditor::list_tile_switch(ui, t!("config_editor.smaa_temporal"), smaa_temporal, true);
+                    ConfigEditor::dependent_options(ui, |ui| {
+                        ui.add_enabled_ui(*smaa != SmaaQuality::Off, |ui| {
+                            ConfigEditor::list_tile_switch(ui, t!("config_editor.smaa_temporal"), smaa_temporal, true);
+                        });
                     });
                 }
             }
@@ -286,8 +286,10 @@ pub fn render(editor: &ConfigEditor, config: &mut crate::core::hachimi::Config, 
                     ConfigEditor::list_tile_switch(ui, t!("config_editor.freeform_window"), &mut config.windows.freeform_window, true);
                     ConfigEditor::list_tile_switch(ui, t!("config_editor.freeform_ui_scale_auto"), &mut config.windows.freeform_ui_scale_auto, true);
                     if config.windows.freeform_ui_scale_auto {
-                        ConfigEditor::list_tile_slider(ui, t!("config_editor.freeform_ui_scale_auto_ratio"),
-                            &mut config.windows.freeform_ui_scale_auto_ratio, 0.25..=3.0, 0.05, 2);
+                        ConfigEditor::dependent_options(ui, |ui| {
+                            ConfigEditor::list_tile_slider(ui, t!("config_editor.freeform_ui_scale_auto_ratio"),
+                                &mut config.windows.freeform_ui_scale_auto_ratio, 0.25..=3.0, 0.05, 2);
+                        });
                     }
                 }
 
@@ -301,51 +303,57 @@ pub fn render(editor: &ConfigEditor, config: &mut crate::core::hachimi::Config, 
                     } else {
                         format!("{} ({})", t!("config_editor.full_screen_res"), t!("config_editor.portrait"))
                     };
-                    ui.add(egui::Label::new(label_text).wrap());
+                    ui.vertical(|ui| {
+                        ui.spacing_mut().item_spacing.y = 4.0;
+                        ui.add(egui::Label::new(label_text).wrap());
 
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 6.0;
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 6.0;
 
-                        let scale = crate::core::gui::utils::get_scale(ui.ctx());
-                        let number_w = 48.0 * scale;
+                            let scale = crate::core::gui::utils::get_scale(ui.ctx());
+                            let number_w = 48.0 * scale;
 
-                        if is_landscape {
-                            let (rect, _) = ui.allocate_exact_size(egui::vec2(number_w, 32.0), egui::Sense::hover());
-                            let _ = ui.put(
-                                rect,
-                                MaterialNumberField::filled(&mut config.windows.full_screen_res.width)
-                                    .range(0..=7680)
-                                    .decimals(0),
-                            );
-                            ui.label("W px");
-                            let (rect2, _) = ui.allocate_exact_size(egui::vec2(number_w, 32.0), egui::Sense::hover());
-                            let _ = ui.put(
-                                rect2,
-                                MaterialNumberField::filled(&mut config.windows.full_screen_res.height)
-                                    .range(0..=4320)
-                                    .decimals(0),
-                            );
-                            ui.label("H px");
-                        } else {
-                            let (rect, _) = ui.allocate_exact_size(egui::vec2(number_w, 32.0), egui::Sense::hover());
-                            let _ = ui.put(
-                                rect,
-                                MaterialNumberField::filled(&mut config.windows.full_screen_res.height)
-                                    .range(0..=4320)
-                                    .decimals(0),
-                            );
-                            ui.label("H px");
-                            let (rect2, _) = ui.allocate_exact_size(egui::vec2(number_w, 32.0), egui::Sense::hover());
-                            let _ = ui.put(
-                                rect2,
-                                MaterialNumberField::filled(&mut config.windows.full_screen_res.width)
-                                    .range(0..=7680)
-                                    .decimals(0),
-                            );
-                            ui.label("W px");
-                        }
+                            if is_landscape {
+                                let (rect, _) =
+                                    ui.allocate_exact_size(egui::vec2(number_w, 32.0), egui::Sense::hover());
+                                let _ = ui.put(
+                                    rect,
+                                    MaterialNumberField::filled(&mut config.windows.full_screen_res.width)
+                                        .range(0..=7680)
+                                        .decimals(0),
+                                );
+                                ui.label("W px");
+                                let (rect2, _) =
+                                    ui.allocate_exact_size(egui::vec2(number_w, 32.0), egui::Sense::hover());
+                                let _ = ui.put(
+                                    rect2,
+                                    MaterialNumberField::filled(&mut config.windows.full_screen_res.height)
+                                        .range(0..=4320)
+                                        .decimals(0),
+                                );
+                                ui.label("H px");
+                            } else {
+                                let (rect, _) =
+                                    ui.allocate_exact_size(egui::vec2(number_w, 32.0), egui::Sense::hover());
+                                let _ = ui.put(
+                                    rect,
+                                    MaterialNumberField::filled(&mut config.windows.full_screen_res.height)
+                                        .range(0..=4320)
+                                        .decimals(0),
+                                );
+                                ui.label("H px");
+                                let (rect2, _) =
+                                    ui.allocate_exact_size(egui::vec2(number_w, 32.0), egui::Sense::hover());
+                                let _ = ui.put(
+                                    rect2,
+                                    MaterialNumberField::filled(&mut config.windows.full_screen_res.width)
+                                        .range(0..=7680)
+                                        .decimals(0),
+                                );
+                                ui.label("W px");
+                            }
+                        });
                     });
-                    ConfigEditor::space(ui, 4.0);
                 }
             }
 

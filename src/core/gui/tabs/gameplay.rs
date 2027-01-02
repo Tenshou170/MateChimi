@@ -60,19 +60,33 @@ pub fn render(editor: &ConfigEditor, config: &mut crate::core::hachimi::Config, 
             }
 
             if config.hide_ingame_ui_hotkey {
-                #[cfg(target_os = "windows")]
-                let key_label = crate::windows::utils::vk_to_display_label(config.windows.hide_ingame_ui_hotkey_bind);
-                #[cfg(target_os = "android")]
-                let key_label = crate::android::gui_impl::keymap::keycode_display_label(config.android.hide_ingame_ui_hotkey_bind);
+                ConfigEditor::dependent_options(ui, |ui| {
+                    #[cfg(target_os = "windows")]
+                    let key_label =
+                        crate::windows::utils::vk_to_display_label(config.windows.hide_ingame_ui_hotkey_bind);
+                    #[cfg(target_os = "android")]
+                    let key_label = crate::android::gui_impl::keymap::keycode_display_label(
+                        config.android.hide_ingame_ui_hotkey_bind,
+                    );
 
-                if ConfigEditor::list_tile_keybind(ui, t!("config_editor.hide_ingame_ui_hotkey_bind"), key_label, t!("bind_key")) {
-                    editor.open_keybind_window(|config, raw| {
-                        #[cfg(target_os = "windows")]
-                        { config.windows.hide_ingame_ui_hotkey_bind = raw; }
-                        #[cfg(target_os = "android")]
-                        { config.android.hide_ingame_ui_hotkey_bind = raw; }
-                    });
-                }
+                    if ConfigEditor::list_tile_keybind(
+                        ui,
+                        t!("config_editor.hide_ingame_ui_hotkey_bind"),
+                        key_label,
+                        t!("bind_key"),
+                    ) {
+                        editor.open_keybind_window(|config, raw| {
+                            #[cfg(target_os = "windows")]
+                            {
+                                config.windows.hide_ingame_ui_hotkey_bind = raw;
+                            }
+                            #[cfg(target_os = "android")]
+                            {
+                                config.android.hide_ingame_ui_hotkey_bind = raw;
+                            }
+                        });
+                    }
+                });
             }
         },
     );
@@ -94,9 +108,11 @@ pub fn render(editor: &ConfigEditor, config: &mut crate::core::hachimi::Config, 
                 ]);
             ConfigEditor::list_tile_switch(ui, t!("config_editor.cyspring_mono_uncap_frame_scale"), &mut config.cyspring_mono_uncap_frame_scale, true);
             if config.cyspring_mono_uncap_frame_scale {
-                ConfigEditor::list_tile_switch_described(ui, t!("config_editor.cyspring_disable_native"), &mut config.cyspring_disable_native, true, t!("config_editor.cyspring_disable_native_desc"));
-                ConfigEditor::list_tile_slider(ui, t!("config_editor.cyspring_stiffness_force_rate_scale"), &mut config.cyspring_stiffness_force_rate_scale, 0.1..=3.0, 0.05, 2);
-                ConfigEditor::list_tile_slider(ui, t!("config_editor.cyspring_drag_force_rate_scale"), &mut config.cyspring_drag_force_rate_scale, 0.1..=3.0, 0.05, 2);
+                ConfigEditor::dependent_options(ui, |ui| {
+                    ConfigEditor::list_tile_switch_described(ui, t!("config_editor.cyspring_disable_native"), &mut config.cyspring_disable_native, true, t!("config_editor.cyspring_disable_native_desc"));
+                    ConfigEditor::list_tile_slider(ui, t!("config_editor.cyspring_stiffness_force_rate_scale"), &mut config.cyspring_stiffness_force_rate_scale, 0.1..=3.0, 0.05, 2);
+                    ConfigEditor::list_tile_slider(ui, t!("config_editor.cyspring_drag_force_rate_scale"), &mut config.cyspring_drag_force_rate_scale, 0.1..=3.0, 0.05, 2);
+                });
             }
         },
     );
@@ -128,13 +144,15 @@ pub fn render(editor: &ConfigEditor, config: &mut crate::core::hachimi::Config, 
             ConfigEditor::list_tile_switch(ui, t!("config_editor.champions_live_show_text"), &mut config.champions_live_show_text, true);
 
             if config.champions_live_show_text {
-                let choices: Vec<(i32, &str)> = editor.champions_resources.iter().enumerate()
-                    .map(|(i, n)| ((i + 1) as i32, n.as_str())).collect();
-                ConfigEditor::list_tile_combo(ui, t!("config_editor.champions_live_resource_id"),
-                    "champions_live_resource_id", &mut config.champions_live_resource_id, &choices);
+                ConfigEditor::dependent_options(ui, |ui| {
+                    let choices: Vec<(i32, &str)> = editor.champions_resources.iter().enumerate()
+                        .map(|(i, n)| ((i + 1) as i32, n.as_str())).collect();
+                    ConfigEditor::list_tile_combo(ui, t!("config_editor.champions_live_resource_id"),
+                        "champions_live_resource_id", &mut config.champions_live_resource_id, &choices);
 
-                ConfigEditor::list_tile_number(ui, t!("config_editor.champions_live_year"),
-                    &mut config.champions_live_year, 2021..=editor.champions_live_max_year, 1.0, None);
+                    ConfigEditor::list_tile_number(ui, t!("config_editor.champions_live_year"),
+                        &mut config.champions_live_year, 2021..=editor.champions_live_max_year, 1.0, None);
+                });
             }
         },
     );
@@ -154,40 +172,46 @@ pub fn render(editor: &ConfigEditor, config: &mut crate::core::hachimi::Config, 
 
             ConfigEditor::list_tile_switch(ui, t!("config_editor.race_playback_slider"), &mut config.race_playback_slider, true);
             if config.race_playback_slider {
-                ConfigEditor::list_tile_switch(ui, t!("config_editor.race_playback_slider_always"), &mut config.race_playback_slider_always, true);
-                ConfigEditor::list_tile_switch(ui, t!("config_editor.race_playback_button"), &mut config.race_playback_button, true);
+                ConfigEditor::dependent_options(ui, |ui| {
+                    ConfigEditor::list_tile_switch(ui, t!("config_editor.race_playback_slider_always"), &mut config.race_playback_slider_always, true);
+                    ConfigEditor::list_tile_switch(ui, t!("config_editor.race_playback_button"), &mut config.race_playback_button, true);
 
-                #[cfg(target_os = "windows")]
-                {
-                    ConfigEditor::list_tile_switch(ui, t!("config_editor.race_playback_key_enable"), &mut config.race_playback_key_enable, true);
+                    #[cfg(target_os = "windows")]
+                    {
+                        ConfigEditor::list_tile_switch(ui, t!("config_editor.race_playback_key_enable"), &mut config.race_playback_key_enable, true);
 
-                    if config.race_playback_key_enable {
-                        let key_label = crate::windows::utils::vk_to_display_label(config.windows.race_playback_key);
+                        if config.race_playback_key_enable {
+                            ConfigEditor::dependent_options(ui, |ui| {
+                                let key_label = crate::windows::utils::vk_to_display_label(config.windows.race_playback_key);
 
-                        if ConfigEditor::list_tile_keybind(ui, t!("config_editor.race_playback_key"), key_label, t!("bind_key")) {
-                            editor.open_keybind_window(|config, raw| {
-                                #[cfg(target_os = "windows")]
-                                { config.windows.race_playback_key = raw; }
+                                if ConfigEditor::list_tile_keybind(ui, t!("config_editor.race_playback_key"), key_label, t!("bind_key")) {
+                                    editor.open_keybind_window(|config, raw| {
+                                        #[cfg(target_os = "windows")]
+                                        { config.windows.race_playback_key = raw; }
+                                    });
+                                }
                             });
                         }
                     }
-                }
+                });
             }
 
             ConfigEditor::list_tile_switch(ui, t!("config_editor.race_director_enabled"), &mut config.race_director.enabled, true);
             if config.race_director.enabled {
-                ConfigEditor::list_tile_switch(ui, t!("config_editor.race_director_show_tower"), &mut config.race_director.show_tower, true);
-                ConfigEditor::list_tile_switch(ui, t!("config_editor.race_director_show_followed"), &mut config.race_director.show_followed, true);
-                ConfigEditor::list_tile_switch(ui, t!("config_editor.race_director_show_winprob"), &mut config.race_director.show_winprob, true);
-                ConfigEditor::list_tile_switch_described(
-                    ui, t!("config_editor.race_director_show_predicted"),
-                    &mut config.race_director.show_predicted, true,
-                    t!("config_editor.race_director_show_predicted_desc"),
-                );
-                ConfigEditor::list_tile_slider(ui, t!("config_editor.race_director_opacity"), &mut config.race_director.opacity, 0.1..=1.0, 0.05, 2);
-                if ConfigEditor::list_tile_action_button(ui, t!("config_editor.race_director_reset_windows"), t!("config_editor.race_director_reset")) {
-                    crate::core::gui::race_director_hud::reset_window_positions();
-                }
+                ConfigEditor::dependent_options(ui, |ui| {
+                    ConfigEditor::list_tile_switch(ui, t!("config_editor.race_director_show_tower"), &mut config.race_director.show_tower, true);
+                    ConfigEditor::list_tile_switch(ui, t!("config_editor.race_director_show_followed"), &mut config.race_director.show_followed, true);
+                    ConfigEditor::list_tile_switch(ui, t!("config_editor.race_director_show_winprob"), &mut config.race_director.show_winprob, true);
+                    ConfigEditor::list_tile_switch_described(
+                        ui, t!("config_editor.race_director_show_predicted"),
+                        &mut config.race_director.show_predicted, true,
+                        t!("config_editor.race_director_show_predicted_desc"),
+                    );
+                    ConfigEditor::list_tile_slider(ui, t!("config_editor.race_director_opacity"), &mut config.race_director.opacity, 0.1..=1.0, 0.05, 2);
+                    if ConfigEditor::list_tile_action_button(ui, t!("config_editor.race_director_reset_windows"), t!("config_editor.race_director_reset")) {
+                        crate::core::gui::race_director_hud::reset_window_positions();
+                    }
+                });
             }
         },
     );
@@ -201,37 +225,41 @@ pub fn render(editor: &ConfigEditor, config: &mut crate::core::hachimi::Config, 
         |ui| {
             ConfigEditor::list_tile_switch(ui, t!("config_editor.captions"), &mut config.caption.caption_enable, true);
             if config.caption.caption_enable {
-                let mut font_size_f = config.caption.caption_font_size as f32;
-                if ConfigEditor::list_tile_slider(ui, t!("config_editor.caption_font_size"), &mut font_size_f, 10.0..=128.0, 1.0, 0).changed() {
-                    config.caption.caption_font_size = font_size_f as i32;
-                }
-                ConfigEditor::list_tile_slider(ui, t!("config_editor.caption_pos_x"), &mut config.caption.caption_pos_x, -10.0..=10.0, 0.1, 1);
-                ConfigEditor::list_tile_slider(ui, t!("config_editor.caption_pos_y"), &mut config.caption.caption_pos_y, -10.0..=10.0, 0.1, 1);
-                ConfigEditor::list_tile_slider(ui, t!("config_editor.caption_bg_alpha"), &mut config.caption.caption_bg_alpha, 0.0..=1.0, 0.1, 2);
-
-                ConfigEditor::list_tile_switch_described(
-                    ui, t!("config_editor.caption_fallback_enable"),
-                    &mut config.caption.caption_fallback_enable, true,
-                    t!("config_editor.caption_fallback_tooltip"),
-                );
-
-                if config.caption.caption_fallback_enable {
-                    let mut line_count = config.caption.caption_lines_char_count as f32;
-                    if ConfigEditor::list_tile_slider(ui, t!("config_editor.caption_lines_char_count"), &mut line_count, 10.0..=100.0, 1.0, 0).changed() {
-                        config.caption.caption_lines_char_count = line_count.round() as i32;
+                ConfigEditor::dependent_options(ui, |ui| {
+                    let mut font_size_f = config.caption.caption_font_size as f32;
+                    if ConfigEditor::list_tile_slider(ui, t!("config_editor.caption_font_size"), &mut font_size_f, 10.0..=128.0, 1.0, 0).changed() {
+                        config.caption.caption_font_size = font_size_f as i32;
                     }
-                }
+                    ConfigEditor::list_tile_slider(ui, t!("config_editor.caption_pos_x"), &mut config.caption.caption_pos_x, -10.0..=10.0, 0.1, 1);
+                    ConfigEditor::list_tile_slider(ui, t!("config_editor.caption_pos_y"), &mut config.caption.caption_pos_y, -10.0..=10.0, 0.1, 1);
+                    ConfigEditor::list_tile_slider(ui, t!("config_editor.caption_bg_alpha"), &mut config.caption.caption_bg_alpha, 0.0..=1.0, 0.1, 2);
 
-                ConfigEditor::list_tile_switch(ui, t!("config_editor.caption_show_logging"), &mut config.caption.caption_show_log_enable, true);
-                ConfigEditor::list_tile_switch(ui, t!("config_editor.caption_format_logging"), &mut config.caption.caption_format_log_enable, true);
+                    ConfigEditor::list_tile_switch_described(
+                        ui, t!("config_editor.caption_fallback_enable"),
+                        &mut config.caption.caption_fallback_enable, true,
+                        t!("config_editor.caption_fallback_tooltip"),
+                    );
 
-                // Caption string selects
-                ConfigEditor::list_tile_string_select(ui, t!("config_editor.caption_color"),
-                    "caption_color", &mut config.caption.caption_color, &editor.font_color_options.clone());
-                ConfigEditor::list_tile_string_select(ui, t!("config_editor.caption_outline_size"),
-                    "caption_outline_size", &mut config.caption.caption_outline_size, &editor.outline_size_options.clone());
-                ConfigEditor::list_tile_string_select(ui, t!("config_editor.caption_outline_color"),
-                    "caption_outline_color", &mut config.caption.caption_outline_color, &editor.outline_color_options.clone());
+                    if config.caption.caption_fallback_enable {
+                        ConfigEditor::dependent_options(ui, |ui| {
+                            let mut line_count = config.caption.caption_lines_char_count as f32;
+                            if ConfigEditor::list_tile_slider(ui, t!("config_editor.caption_lines_char_count"), &mut line_count, 10.0..=100.0, 1.0, 0).changed() {
+                                config.caption.caption_lines_char_count = line_count.round() as i32;
+                            }
+                        });
+                    }
+
+                    ConfigEditor::list_tile_switch(ui, t!("config_editor.caption_show_logging"), &mut config.caption.caption_show_log_enable, true);
+                    ConfigEditor::list_tile_switch(ui, t!("config_editor.caption_format_logging"), &mut config.caption.caption_format_log_enable, true);
+
+                    // Caption string selects
+                    ConfigEditor::list_tile_string_select(ui, t!("config_editor.caption_color"),
+                        "caption_color", &mut config.caption.caption_color, &editor.font_color_options.clone());
+                    ConfigEditor::list_tile_string_select(ui, t!("config_editor.caption_outline_size"),
+                        "caption_outline_size", &mut config.caption.caption_outline_size, &editor.outline_size_options.clone());
+                    ConfigEditor::list_tile_string_select(ui, t!("config_editor.caption_outline_color"),
+                        "caption_outline_color", &mut config.caption.caption_outline_color, &editor.outline_color_options.clone());
+                });
             }
         },
     );

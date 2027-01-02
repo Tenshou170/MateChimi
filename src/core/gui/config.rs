@@ -1,12 +1,12 @@
 use crate::core::gui::*;
 
-use egui_material3::*;
 use egui_material3::theme::get_global_color;
+use egui_material3::*;
 use rust_i18n::t;
 use serde_json::Value;
 
 use crate::core::*;
-use std::{sync::Arc, ops::RangeInclusive, cell::RefCell};
+use std::{cell::RefCell, ops::RangeInclusive, sync::Arc};
 
 // Active search filter for the config editor, set per-frame by `run_options`.
 // Lives in a thread-local because the `list_tile_*` helpers are static methods
@@ -15,6 +15,11 @@ thread_local! {
     static ACTIVE_SEARCH: RefCell<Option<String>> = const { RefCell::new(None) };
     static PENDING_CATEGORY_HEADER: RefCell<Option<String>> = const { RefCell::new(None) };
 }
+
+pub const OPTION_ROW_GAP: f32 = 12.0;
+pub(crate) const OPTION_CONTROL_GAP: f32 = 6.0;
+const DEPENDENT_ROW_GAP: f32 = 8.0;
+const DEPENDENT_OPTION_INDENT: i8 = 16;
 
 /// Returns true when `label` matches the search term (case-insensitive substring).
 /// An empty/whitespace search matches everything.
@@ -27,9 +32,12 @@ pub fn should_show_option(search: &str, label: &str) -> bool {
 /// Uses `ui.interact` with a zero Rect to return a valid `egui::Response`
 /// WITHOUT allocating layout space or advancing the vertical cursor.
 fn hidden_response(ui: &mut egui::Ui) -> egui::Response {
-    ui.interact(egui::Rect::ZERO, ui.id().with("hidden_row"), egui::Sense::hover())
+    ui.interact(
+        egui::Rect::ZERO,
+        ui.id().with("hidden_row"),
+        egui::Sense::hover(),
+    )
 }
-
 
 #[derive(Eq, PartialEq, Clone, Copy)]
 pub enum ConfigEditorTab {
@@ -42,7 +50,7 @@ pub enum ConfigEditorTab {
 impl ConfigEditorTab {
     pub fn display_list() -> [(ConfigEditorTab, Cow<'static, str>); 4] {
         [
-            (ConfigEditorTab::General,  t!("config_editor.general_tab")),
+            (ConfigEditorTab::General, t!("config_editor.general_tab")),
             (ConfigEditorTab::Graphics, t!("config_editor.graphics_tab")),
             (ConfigEditorTab::Gameplay, t!("config_editor.gameplay_tab")),
             (ConfigEditorTab::Advanced, t!("config_editor.advanced_tab")),
@@ -51,7 +59,7 @@ impl ConfigEditorTab {
 
     pub fn as_index(self) -> usize {
         match self {
-            ConfigEditorTab::General  => 0,
+            ConfigEditorTab::General => 0,
             ConfigEditorTab::Graphics => 1,
             ConfigEditorTab::Gameplay => 2,
             ConfigEditorTab::Advanced => 3,
@@ -105,9 +113,15 @@ pub fn merge_config_diff(
     old_base: &hachimi::Config,
     new_base: &hachimi::Config,
 ) {
-    let Ok(mut draft_val) = serde_json::to_value(&*draft) else { return };
-    let Ok(old_val) = serde_json::to_value(old_base) else { return };
-    let Ok(new_val) = serde_json::to_value(new_base) else { return };
+    let Ok(mut draft_val) = serde_json::to_value(&*draft) else {
+        return;
+    };
+    let Ok(old_val) = serde_json::to_value(old_base) else {
+        return;
+    };
+    let Ok(new_val) = serde_json::to_value(new_base) else {
+        return;
+    };
     merge_json_diff(&mut draft_val, &old_val, new_val);
     if let Ok(merged) = serde_json::from_value(draft_val) {
         *draft = merged;
@@ -115,15 +129,15 @@ pub fn merge_config_diff(
 }
 
 pub struct ConfigEditor {
-    pub base_config:        Arc<hachimi::Config>,
-    pub config:             hachimi::Config,
-    pub pending_keybinds:   Arc<Mutex<Vec<(fn(&mut hachimi::Config, RawKeybind), RawKeybind)>>>,
-    pub id:                 egui::Id,
-    pub current_tab:        ConfigEditorTab,
-    pub search_term:        String,
+    pub base_config: Arc<hachimi::Config>,
+    pub config: hachimi::Config,
+    pub pending_keybinds: Arc<Mutex<Vec<(fn(&mut hachimi::Config, RawKeybind), RawKeybind)>>>,
+    pub id: egui::Id,
+    pub current_tab: ConfigEditorTab,
+    pub search_term: String,
     pub champions_resources: Vec<String>,
     pub champions_live_max_year: i32,
-    pub font_color_options:  Vec<String>,
+    pub font_color_options: Vec<String>,
     pub outline_size_options: Vec<String>,
     pub outline_color_options: Vec<String>,
     pub localized_data_dirs: Vec<String>,
@@ -150,6 +164,39 @@ impl ConfigEditor {
         }
     }
 
+    /// Renders controls that depend on a preceding option as an indented group
+    /// with a subtle vertical accent rail on the left edge.
+    pub fn dependent_options(ui: &mut egui::Ui, add_contents: impl FnOnce(&mut egui::Ui)) {
+        let resp = egui::Frame::NONE
+            .inner_margin(egui::Margin {
+                left: DEPENDENT_OPTION_INDENT,
+                right: 0,
+                top: 2,
+                bottom: 2,
+            })
+            .show(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = DEPENDENT_ROW_GAP;
+                add_contents(ui);
+            })
+            .response;
+
+        // Avoid drawing an orphan bar when all children are filtered out by search.
+        let rect = resp.rect;
+        if rect.height() > 12.0 {
+            let guide_x = rect.left() + 4.0;
+            let guide_rect = egui::Rect::from_min_max(
+                egui::pos2(guide_x, rect.top() + 4.0),
+                egui::pos2(guide_x + 2.0, rect.bottom() - 4.0),
+            );
+            let primary = egui_material3::theme::get_global_color("primary");
+            ui.painter().rect_filled(
+                guide_rect,
+                egui::CornerRadius::same(1),
+                primary.linear_multiply(0.45),
+            );
+        }
+    }
+
     /// If a category header is pending and an option in this category matched,
     /// render the category header once directly above the first matched item.
     pub fn maybe_draw_category_header(ui: &mut egui::Ui) {
@@ -157,17 +204,18 @@ impl ConfigEditor {
         if let Some(title) = header {
             let primary = egui_material3::theme::get_global_color("primary");
             ui.add_space(8.0);
-            let galley = ui.painter().layout_no_wrap(
-                title,
-                egui::FontId::proportional(16.0),
-                primary,
-            );
+            let galley =
+                ui.painter()
+                    .layout_no_wrap(title, egui::FontId::proportional(16.0), primary);
             let (resp, painter) = ui.allocate_painter(
                 egui::vec2(ui.available_width(), galley.size().y + 8.0),
                 egui::Sense::hover(),
             );
             painter.galley(
-                egui::pos2(resp.rect.min.x + LIST_TILE_PAD_H, resp.rect.min.y + (resp.rect.height() - galley.size().y) / 2.0),
+                egui::pos2(
+                    resp.rect.min.x + LIST_TILE_PAD_H,
+                    resp.rect.min.y + (resp.rect.height() - galley.size().y) / 2.0,
+                ),
                 galley,
                 primary,
             );
@@ -187,10 +235,10 @@ impl ConfigEditor {
             id: random_id(),
             current_tab: ConfigEditorTab::General,
             search_term: String::new(),
-            champions_resources:   crate::il2cpp::sql::get_champions_resources(),
+            champions_resources: crate::il2cpp::sql::get_champions_resources(),
             champions_live_max_year: crate::il2cpp::sql::get_champions_live_max_year(),
-            font_color_options:    get_enum_options(c"FontColorType"),
-            outline_size_options:  get_enum_options(c"OutlineSizeType"),
+            font_color_options: get_enum_options(c"FontColorType"),
+            outline_size_options: get_enum_options(c"OutlineSizeType"),
             outline_color_options: get_enum_options(c"OutlineColorType"),
             localized_data_dirs,
         }
@@ -199,7 +247,9 @@ impl ConfigEditor {
     pub fn open_keybind_window(&self, setter: fn(&mut hachimi::Config, RawKeybind)) {
         let pending = Arc::clone(&self.pending_keybinds);
         std::thread::spawn(move || {
-            let Some(gui_mutex) = Gui::instance() else { return };
+            let Some(gui_mutex) = Gui::instance() else {
+                return;
+            };
             let mut gui = match gui_mutex.lock() {
                 Ok(guard) => guard,
                 Err(poisoned) => {
@@ -207,22 +257,24 @@ impl ConfigEditor {
                     poisoned.into_inner()
                 }
             };
-            gui.show_window(Box::new(crate::core::gui::windows::SetKeybindWindow::new(move |result| {
-                let Some(raw) = result else { return };
+            gui.show_window(Box::new(crate::core::gui::windows::SetKeybindWindow::new(
+                move |result| {
+                    let Some(raw) = result else { return };
 
-                let hachimi = Hachimi::instance();
-                let mut new_config = hachimi.config.load().as_ref().clone();
-                setter(&mut new_config, raw);
-                save_and_reload_config(new_config);
+                    let hachimi = Hachimi::instance();
+                    let mut new_config = hachimi.config.load().as_ref().clone();
+                    setter(&mut new_config, raw);
+                    save_and_reload_config(new_config);
 
-                match pending.lock() {
-                    Ok(mut binds) => binds.push((setter, raw)),
-                    Err(poisoned) => {
-                        warn!("[gui] ConfigEditor pending_keybinds mutex poisoned, recovering");
-                        poisoned.into_inner().push((setter, raw));
+                    match pending.lock() {
+                        Ok(mut binds) => binds.push((setter, raw)),
+                        Err(poisoned) => {
+                            warn!("[gui] ConfigEditor pending_keybinds mutex poisoned, recovering");
+                            poisoned.into_inner().push((setter, raw));
+                        }
                     }
-                }
-            })));
+                },
+            )));
         });
     }
 
@@ -274,20 +326,21 @@ impl ConfigEditor {
         tab: ConfigEditorTab,
     ) {
         ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
-        let on_surface_variant = get_global_color("onSurfaceVariant");
-        ui.style_mut().visuals.override_text_color = Some(on_surface_variant);
+        ui.spacing_mut().item_spacing.y = OPTION_ROW_GAP;
+        let on_surface = get_global_color("onSurface");
+        ui.style_mut().visuals.override_text_color = Some(on_surface);
         ACTIVE_SEARCH.with(|c| *c.borrow_mut() = Some(self.search_term.clone()));
         if !self.search_term.trim().is_empty() {
             // Search mode: show matching rows categorized by tab/category.
             for (t_enum, t_title) in [
-                (ConfigEditorTab::General,  t!("config_editor.general_tab")),
+                (ConfigEditorTab::General, t!("config_editor.general_tab")),
                 (ConfigEditorTab::Graphics, t!("config_editor.graphics_tab")),
                 (ConfigEditorTab::Gameplay, t!("config_editor.gameplay_tab")),
                 (ConfigEditorTab::Advanced, t!("config_editor.advanced_tab")),
             ] {
                 PENDING_CATEGORY_HEADER.with(|c| *c.borrow_mut() = Some(t_title.to_string()));
                 match t_enum {
-                    ConfigEditorTab::General  => super::tabs::general::render(self, config, ui),
+                    ConfigEditorTab::General => super::tabs::general::render(self, config, ui),
                     ConfigEditorTab::Graphics => super::tabs::graphics::render(self, config, ui),
                     ConfigEditorTab::Gameplay => super::tabs::gameplay::render(self, config, ui),
                     ConfigEditorTab::Advanced => super::tabs::advanced::render(self, config, ui),
@@ -296,7 +349,7 @@ impl ConfigEditor {
             }
         } else {
             match tab {
-                ConfigEditorTab::General  => super::tabs::general::render(self, config, ui),
+                ConfigEditorTab::General => super::tabs::general::render(self, config, ui),
                 ConfigEditorTab::Graphics => super::tabs::graphics::render(self, config, ui),
                 ConfigEditorTab::Gameplay => super::tabs::gameplay::render(self, config, ui),
                 ConfigEditorTab::Advanced => super::tabs::advanced::render(self, config, ui),
@@ -308,10 +361,9 @@ impl ConfigEditor {
     // ── list_tile_* helpers ────────────────────────────────────────────────────
     //
     // Each helper renders a full-width MD3 "list tile" row:
-    //   • 16dp horizontal padding on both sides
-    //   • minimum 48dp row height (MD3 touch target)
-    //   • label on the left (wrapping), control right-aligned
-    //   • 4dp vertical spacing after each row (callers can override)
+    //   • minimum `LIST_TILE_H` row height (48dp Android / 34dp desktop)
+    //   • label on the left (wrapping, `onSurface`), control right-aligned
+    //   • consistent `OPTION_ROW_GAP` (12dp) between rows and `OPTION_CONTROL_GAP` (6dp) between labels and controls
     //
     // These replace the old stacked_* and option_slider grid helpers.
 
@@ -323,14 +375,16 @@ impl ConfigEditor {
         let id = ui.make_persistent_id(("info_tooltip_pin", id_key));
         let mut pinned: bool = ui.ctx().data(|d| d.get_temp(id)).unwrap_or(false);
         let badge_sz = 18.0;
-        let (rect, badge_resp) = ui.allocate_exact_size(
-            egui::vec2(badge_sz, badge_sz),
-            egui::Sense::click(),
-        );
+        let (rect, badge_resp) =
+            ui.allocate_exact_size(egui::vec2(badge_sz, badge_sz), egui::Sense::click());
         let on_var = get_global_color("onSurfaceVariant");
         let primary = get_global_color("primary");
         let active = pinned || badge_resp.hovered();
-        let color = if active { primary } else { on_var.linear_multiply(0.75) };
+        let color = if active {
+            primary
+        } else {
+            on_var.linear_multiply(0.75)
+        };
 
         if active {
             ui.painter().circle_filled(
@@ -344,16 +398,11 @@ impl ConfigEditor {
             badge_sz * 0.5 - 0.75,
             egui::Stroke::new(1.1_f32, color),
         );
-        let galley = ui.painter().layout_no_wrap(
-            "?".to_string(),
-            egui::FontId::proportional(11.0),
-            color,
-        );
-        ui.painter().galley(
-            rect.center() - galley.size() * 0.5,
-            galley,
-            color,
-        );
+        let galley =
+            ui.painter()
+                .layout_no_wrap("?".to_string(), egui::FontId::proportional(11.0), color);
+        ui.painter()
+            .galley(rect.center() - galley.size() * 0.5, galley, color);
 
         if badge_resp.clicked() {
             pinned = !pinned;
@@ -376,13 +425,15 @@ impl ConfigEditor {
         if let Some(tip) = tooltip {
             let key = label.text().to_owned();
             ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 6.0;
+                ui.spacing_mut().item_spacing.x = 12.0;
                 let avail = ui.available_width();
-                let label_w = (avail - 24.0).max(40.0);
+                let label_w = (avail - 30.0).max(40.0);
                 ui.allocate_ui_with_layout(
                     egui::vec2(label_w, 20.0),
                     egui::Layout::left_to_right(egui::Align::Center),
-                    |ui| { ui.add(egui::Label::new(label).wrap()); },
+                    |ui| {
+                        ui.add(egui::Label::new(label).wrap());
+                    },
                 );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     Self::info_badge(ui, &key, tip);
@@ -393,52 +444,100 @@ impl ConfigEditor {
         }
     }
 
-    /// Renders just the label + switch horizontal row.
-    /// No spacing, no separator — each public switch variant adds its own suffix.
-    fn switch_row(
+    /// Renders a HachiDroid `OptionBase`-style switch row: a left-side column
+    /// holding the title (and optional tightly-paired subtitle) vertically
+    /// centered alongside the trailing optional `?` badge and `MaterialSwitch`.
+    fn switch_row_full(
         ui: &mut egui::Ui,
         label: impl Into<egui::WidgetText>,
-        value: &mut bool,
-        enabled: bool,
-    ) -> egui::Response {
-        Self::switch_row_with_tooltip(ui, label, value, enabled, None)
-    }
-
-    fn switch_row_with_tooltip(
-        ui: &mut egui::Ui,
-        label: impl Into<egui::WidgetText>,
+        subtitle: Option<(egui::WidgetText, egui::Color32)>,
         value: &mut bool,
         enabled: bool,
         tooltip: Option<&str>,
     ) -> egui::Response {
         let label = label.into();
         let key = label.text().to_owned();
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 8.0;
-            let avail    = ui.available_width();
-            let switch_w = 52.0;
-            let badge_w  = if tooltip.is_some() { 24.0 } else { 0.0 };
-            let label_w  = (avail - switch_w - badge_w - 8.0).max(40.0);
+        let avail = ui.available_width();
+        let compact_switch = egui_material3::theme::get_global_density().is_compact();
+        let switch_w = if compact_switch { 44.0 } else { 52.0 };
+        let badge_w = if tooltip.is_some() { 24.0 + 12.0 } else { 0.0 };
+        let label_w = (avail - switch_w - badge_w - 12.0).max(40.0);
 
+        if let Some((sub, sub_color)) = subtitle {
+            let sub_str = sub.text().to_string();
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 12.0;
+                let left_rect = ui
+                    .allocate_ui_with_layout(
+                        egui::vec2(label_w, LIST_TILE_H),
+                        egui::Layout::top_down(egui::Align::Min),
+                        |ui| {
+                            ui.set_width(label_w);
+                            ui.spacing_mut().item_spacing.y = 2.0;
+                            ui.add_space(4.0);
+                            ui.add(egui::Label::new(label).wrap());
+                            ui.scope(|ui| {
+                                ui.visuals_mut().override_text_color = None;
+                                ui.add(
+                                    egui::Label::new(
+                                        egui::RichText::new(sub_str).size(11.5).color(sub_color),
+                                    )
+                                    .wrap(),
+                                );
+                            });
+                            ui.add_space(4.0);
+                        },
+                    )
+                    .response
+                    .rect;
+
+                let row_h = left_rect.height().max(LIST_TILE_H);
+                ui.allocate_ui_with_layout(
+                    egui::vec2(ui.available_width(), row_h),
+                    egui::Layout::right_to_left(egui::Align::Center),
+                    |ui| {
+                        let resp = ui.add(MaterialSwitch::new(value).enabled(enabled));
+                        if let Some(tip) = tooltip {
+                            Self::info_badge(ui, &key, tip);
+                        }
+                        resp
+                    },
+                )
+                .inner
+            })
+            .inner
+        } else {
             ui.allocate_ui_with_layout(
-                egui::vec2(label_w, LIST_TILE_H),
+                egui::vec2(avail, LIST_TILE_H),
                 egui::Layout::left_to_right(egui::Align::Center),
-                |ui| { ui.add(egui::Label::new(label).wrap()); },
-            );
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let resp = ui.add(MaterialSwitch::new(value).enabled(enabled));
-                if let Some(tip) = tooltip {
-                    Self::info_badge(ui, &key, tip);
-                }
-                resp
-            }).inner
-        }).inner
+                |ui| {
+                    ui.spacing_mut().item_spacing.x = 12.0;
+                    ui.allocate_ui_with_layout(
+                        egui::vec2(label_w, LIST_TILE_H),
+                        egui::Layout::left_to_right(egui::Align::Center),
+                        |ui| {
+                            ui.set_width(label_w);
+                            ui.add(egui::Label::new(label).wrap());
+                        },
+                    );
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let resp = ui.add(MaterialSwitch::new(value).enabled(enabled));
+                        if let Some(tip) = tooltip {
+                            Self::info_badge(ui, &key, tip);
+                        }
+                        resp
+                    })
+                    .inner
+                },
+            )
+            .inner
+        }
     }
 
     // ── Public list-tile helpers ──────────────────────────────────────────────
 
     /// Boolean toggle row: label left-aligned (wrapping), `MaterialSwitch` right.
-    /// Ends with a consistent 8dp gap. Returns the Switch `Response`.
+    /// Returns the Switch `Response`.
     pub fn list_tile_switch(
         ui: &mut egui::Ui,
         label: impl Into<egui::WidgetText>,
@@ -446,18 +545,15 @@ impl ConfigEditor {
         enabled: bool,
     ) -> egui::Response {
         let label = label.into();
-        if Self::row_filtered(label.text()) { return hidden_response(ui); }
+        if Self::row_filtered(label.text()) {
+            return hidden_response(ui);
+        }
         Self::maybe_draw_category_header(ui);
-        ui.vertical(|ui| {
-            let resp = Self::switch_row(ui, label, value, enabled);
-            ui.add_space(8.0);
-            resp
-        }).inner
+        Self::switch_row_full(ui, label, None, value, enabled, None)
     }
 
     /// Switch row with a **conditional** hint shown only when `enabled` is false.
     /// Use for capability-dependent settings (e.g. "Unavailable under Wine/Proton").
-    /// Hint appears inside the tile before the trailing gap.
     pub fn list_tile_switch_with_hint(
         ui: &mut egui::Ui,
         label: impl Into<egui::WidgetText>,
@@ -466,22 +562,22 @@ impl ConfigEditor {
         hint: impl Into<egui::WidgetText>,
     ) -> egui::Response {
         let label = label.into();
-        if Self::row_filtered(label.text()) { return hidden_response(ui); }
+        if Self::row_filtered(label.text()) {
+            return hidden_response(ui);
+        }
         Self::maybe_draw_category_header(ui);
-        ui.vertical(|ui| {
-            let resp = Self::switch_row(ui, label, value, enabled);
-            if !enabled {
-                ui.add_space(2.0);
-                Self::list_tile_hint(ui, hint);
-            }
-            ui.add_space(6.0);
-            resp
-        }).inner
+        let subtitle = if !enabled {
+            Some((
+                hint.into(),
+                egui_material3::theme::get_global_color("onSurfaceVariant"),
+            ))
+        } else {
+            None
+        };
+        Self::switch_row_full(ui, label, subtitle, value, enabled, None)
     }
 
-    /// Switch row with a **permanent** description always shown below it.
-    /// Use for features that need a static explanatory note regardless of state.
-    /// Description appears inside the tile before the trailing gap.
+    /// Switch row with a **permanent** description always grouped under the title.
     pub fn list_tile_switch_described(
         ui: &mut egui::Ui,
         label: impl Into<egui::WidgetText>,
@@ -490,20 +586,19 @@ impl ConfigEditor {
         description: impl Into<egui::WidgetText>,
     ) -> egui::Response {
         let label = label.into();
-        if Self::row_filtered(label.text()) { return hidden_response(ui); }
+        if Self::row_filtered(label.text()) {
+            return hidden_response(ui);
+        }
         Self::maybe_draw_category_header(ui);
-        ui.vertical(|ui| {
-            let resp = Self::switch_row(ui, label, value, enabled);
-            ui.add_space(2.0);
-            Self::list_tile_hint(ui, description);
-            ui.add_space(4.0);
-            resp
-        }).inner
+        let subtitle = Some((
+            description.into(),
+            egui_material3::theme::get_global_color("onSurfaceVariant"),
+        ));
+        Self::switch_row_full(ui, label, subtitle, value, enabled, None)
     }
 
-    /// Switch row with a **permanent danger description** always shown below it.
-    /// Like `list_tile_switch_described` but the description is rendered in the
-    /// `error` color to warn users of a risky or potentially breaking setting.
+    /// Switch row with a **permanent danger description** always grouped under the title.
+    /// Uses the `error` color to warn users of a risky or potentially breaking setting.
     pub fn list_tile_switch_described_danger(
         ui: &mut egui::Ui,
         label: impl Into<egui::WidgetText>,
@@ -512,25 +607,15 @@ impl ConfigEditor {
         description: impl Into<egui::WidgetText>,
     ) -> egui::Response {
         let label = label.into();
-        if Self::row_filtered(label.text()) { return hidden_response(ui); }
+        if Self::row_filtered(label.text()) {
+            return hidden_response(ui);
+        }
         Self::maybe_draw_category_header(ui);
-        ui.vertical(|ui| {
-            let resp = Self::switch_row(ui, label, value, enabled);
-            ui.add_space(2.0);
-            // Render description in error color — shares list_tile_hint's size/wrapping,
-            // but uses the danger palette color instead of onSurfaceVariant.
-            let color = egui_material3::theme::get_global_color("error");
-            let text_str = description.into().text().to_string();
-            ui.scope(|ui| {
-                ui.visuals_mut().override_text_color = None;
-                ui.add(egui::Label::new(
-                    egui::RichText::new(text_str).size(11.5).color(color)
-                ).wrap());
-            });
-            ui.add_space(2.0);
-            ui.add_space(4.0);
-            resp
-        }).inner
+        let subtitle = Some((
+            description.into(),
+            egui_material3::theme::get_global_color("error"),
+        ));
+        Self::switch_row_full(ui, label, subtitle, value, enabled, None)
     }
 
     /// Boolean toggle row with a hover/tap `?` tooltip.
@@ -542,13 +627,11 @@ impl ConfigEditor {
         tooltip: &str,
     ) -> egui::Response {
         let label = label.into();
-        if Self::row_filtered(label.text()) { return hidden_response(ui); }
+        if Self::row_filtered(label.text()) {
+            return hidden_response(ui);
+        }
         Self::maybe_draw_category_header(ui);
-        ui.vertical(|ui| {
-            let resp = Self::switch_row_with_tooltip(ui, label, value, enabled, Some(tooltip));
-            ui.add_space(8.0);
-            resp
-        }).inner
+        Self::switch_row_full(ui, label, None, value, enabled, Some(tooltip))
     }
 
     /// Slider row: label on top, full-width `MaterialSlider` + number field below.
@@ -587,14 +670,19 @@ impl ConfigEditor {
         tooltip: Option<&str>,
     ) -> egui::Response {
         let label = label.into();
-        if Self::row_filtered(label.text()) { return hidden_response(ui); }
+        if Self::row_filtered(label.text()) {
+            return hidden_response(ui);
+        }
         Self::maybe_draw_category_header(ui);
         ui.vertical(|ui| {
-            Self::label_row(ui, label, tooltip);
+            ui.spacing_mut().item_spacing.y = OPTION_CONTROL_GAP;
+            if !label.text().is_empty() {
+                Self::label_row(ui, label, tooltip);
+            }
             let r = slider_with_input(ui, value, range, step, decimals);
-            ui.add_space(8.0);
             r
-        }).inner
+        })
+        .inner
     }
 
     /// Dropdown row: label on top, full-width `MaterialSelect` below.
@@ -630,16 +718,19 @@ impl ConfigEditor {
         tooltip: Option<&str>,
     ) -> bool {
         let label = label.into();
-        if Self::row_filtered(label.text()) { return false; }
+        if Self::row_filtered(label.text()) {
+            return false;
+        }
         Self::maybe_draw_category_header(ui);
         ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing.y = OPTION_CONTROL_GAP;
             Self::label_row(ui, label, tooltip);
             let avail = ui.available_width();
             ui.data_mut(|d| d.insert_temp(egui::Id::new("grid_control_w"), avail));
             let changed = Gui::run_combo(ui, id_child, value, choices);
-            ui.add_space(8.0);
             changed
-        }).inner
+        })
+        .inner
     }
 
     /// Text-field row: label on top, full-width `MaterialTextField` below.
@@ -649,15 +740,17 @@ impl ConfigEditor {
         value: &mut String,
     ) -> egui::Response {
         let label = label.into();
-        if Self::row_filtered(label.text()) { return hidden_response(ui); }
+        if Self::row_filtered(label.text()) {
+            return hidden_response(ui);
+        }
         Self::maybe_draw_category_header(ui);
         ui.vertical(|ui| {
-            ui.add(egui::Label::new(label).wrap());
+            ui.spacing_mut().item_spacing.y = OPTION_CONTROL_GAP;
+            Self::label_row(ui, label, None);
             ui.set_max_width(ui.available_width());
-            let r = ui.add(MaterialTextField::filled(value));
-            ui.add_space(8.0);
-            r
-        }).inner
+            ui.add(MaterialTextField::filled(value))
+        })
+        .inner
     }
 
     /// Keybind row: label on top, MaterialChip showing key name on left, "Bind" button right.
@@ -670,10 +763,11 @@ impl ConfigEditor {
         button_text: impl Into<egui::WidgetText>,
     ) -> bool {
         let label = label.into();
-        if Self::row_filtered(label.text()) { return false; }
+        if Self::row_filtered(label.text()) {
+            return false;
+        }
         Self::maybe_draw_category_header(ui);
         let clicked = keybind_row(ui, label, key_label, button_text);
-        Self::space(ui, 4.0);
         clicked
     }
 
@@ -715,12 +809,15 @@ impl ConfigEditor {
         decimals: usize,
         tooltip: Option<&str>,
     ) -> egui::Response {
-        if Self::row_filtered(label) { return hidden_response(ui); }
+        if Self::row_filtered(label) {
+            return hidden_response(ui);
+        }
         Self::maybe_draw_category_header(ui);
         ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing.y = OPTION_CONTROL_GAP;
             let mut checked = value.is_some();
             // Use switch_row (no trailing gap) — the gap belongs at the end of the whole tile.
-            let sw_resp = Self::switch_row_with_tooltip(ui, label, &mut checked, true, tooltip);
+            let sw_resp = Self::switch_row_full(ui, label, None, &mut checked, true, tooltip);
 
             if checked && value.is_none() {
                 *value = Some(*range.start());
@@ -729,36 +826,39 @@ impl ConfigEditor {
             }
 
             if let Some(num) = value.as_mut() {
-                let mut val_f  = num.to_f64() as f32;
-                let range_f    = (range.start().to_f64() as f32)..=(range.end().to_f64() as f32);
+                let mut val_f = num.to_f64() as f32;
+                let range_f = (range.start().to_f64() as f32)..=(range.end().to_f64() as f32);
                 if slider_with_input(ui, &mut val_f, range_f, step, decimals).changed() {
                     *num = Num::from_f64(val_f as f64);
                 }
             }
 
-            ui.add_space(8.0);
             sw_resp
-        }).inner
+        })
+        .inner
     }
 
     /// Button row: single full-width filled tonal button.
     /// Returns `true` if the button was clicked.
-    pub fn list_tile_button(
-        ui: &mut egui::Ui,
-        label: impl Into<egui::WidgetText>,
-    ) -> bool {
+    pub fn list_tile_button(ui: &mut egui::Ui, label: impl Into<egui::WidgetText>) -> bool {
         let label = label.into();
-        if Self::row_filtered(label.text()) { return false; }
+        if Self::row_filtered(label.text()) {
+            return false;
+        }
         Self::maybe_draw_category_header(ui);
         ui.vertical(|ui| {
-            let clicked = ui.add(
-                MaterialButton::filled_tonal(label)
-                    .min_size(egui::vec2(ui.available_width(), LIST_TILE_H))
-            ).clicked();
+            let clicked = ui
+                .add(
+                    MaterialButton::filled_tonal(label)
+                        .truncate()
+                        .content_align(egui::Align::Min)
+                        .min_size(egui::vec2(ui.available_width(), LIST_TILE_H)),
+                )
+                .clicked();
 
-            ui.add_space(2.0);
             clicked
-        }).inner
+        })
+        .inner
     }
 
     /// Split action button row: label left-aligned (wrapping), filled tonal button right.
@@ -769,88 +869,132 @@ impl ConfigEditor {
         btn_label: impl Into<egui::WidgetText>,
     ) -> bool {
         let label = label.into();
-        if Self::row_filtered(label.text()) { return false; }
+        if Self::row_filtered(label.text()) {
+            return false;
+        }
         Self::maybe_draw_category_header(ui);
-        ui.vertical(|ui| {
-            let clicked = ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 8.0;
-                let avail   = ui.available_width();
-                let btn_w   = 80.0_f32;
-                let label_w = (avail - btn_w - 8.0).max(40.0);
+        let avail = ui.available_width();
+        let btn_text = btn_label.into();
+        let btn_h = if cfg!(target_os = "android") {
+            LIST_TILE_H
+        } else {
+            32.0
+        };
 
+        // Measure the button label + horizontal padding + safety slack so the
+        // button never crowds or wraps regardless of DPI/font rounding.
+        let btn_font = ui.style().text_styles[&egui::TextStyle::Button].clone();
+        let btn_galley = ui.painter().layout_no_wrap(
+            btn_text.text().to_string(),
+            btn_font,
+            get_global_color("onSecondaryContainer"),
+        );
+        let btn_pad_h = if cfg!(target_os = "android") {
+            48.0
+        } else {
+            40.0
+        };
+        let btn_w = (btn_galley.size().x + btn_pad_h).clamp(68.0, avail * 0.5);
+        let label_w = (avail - btn_w - 12.0).max(40.0);
+
+        ui.allocate_ui_with_layout(
+            egui::vec2(avail, LIST_TILE_H),
+            egui::Layout::left_to_right(egui::Align::Center),
+            |ui| {
+                ui.spacing_mut().item_spacing.x = 12.0;
                 ui.allocate_ui_with_layout(
                     egui::vec2(label_w, LIST_TILE_H),
                     egui::Layout::left_to_right(egui::Align::Center),
-                    |ui| { ui.add(egui::Label::new(label).wrap()); },
+                    |ui| {
+                        ui.set_width(label_w);
+                        ui.add(egui::Label::new(label).wrap());
+                    },
                 );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.add(MaterialButton::filled_tonal(btn_label)).clicked()
-                }).inner
-            }).inner;
-
-            ui.add_space(2.0);
-            clicked
-        }).inner
+                    ui.add(
+                        MaterialButton::filled_tonal(btn_text)
+                            .wrap_mode(egui::TextWrapMode::Extend)
+                            .min_size(egui::vec2(0.0, btn_h)),
+                    )
+                    .clicked()
+                })
+                .inner
+            },
+        )
+        .inner
     }
 
     /// Danger button row: single full-width error button.
     /// Returns `true` if the button was clicked.
-    pub fn list_tile_button_danger(
-        ui: &mut egui::Ui,
-        label: impl Into<egui::WidgetText>,
-    ) -> bool {
+    pub fn list_tile_button_danger(ui: &mut egui::Ui, label: impl Into<egui::WidgetText>) -> bool {
         let label = label.into();
-        if Self::row_filtered(label.text()) { return false; }
+        if Self::row_filtered(label.text()) {
+            return false;
+        }
         Self::maybe_draw_category_header(ui);
         ui.vertical(|ui| {
-            let clicked = ui.add(
-                MaterialButton::filled(label)
-                    .fill(get_global_color("error"))
-                    .text_color(get_global_color("onError"))
-                    .min_size(egui::vec2(ui.available_width(), LIST_TILE_H))
-            ).clicked();
+            let clicked = ui
+                .add(
+                    MaterialButton::filled(label)
+                        .fill(get_global_color("error"))
+                        .text_color(get_global_color("onError"))
+                        .truncate()
+                        .content_align(egui::Align::Min)
+                        .min_size(egui::vec2(ui.available_width(), LIST_TILE_H)),
+                )
+                .clicked();
 
-            ui.add_space(2.0);
             clicked
-        }).inner
+        })
+        .inner
     }
 
-    /// Info row: label left, value right. Ends with a consistent 8dp gap.
+    /// Info row: label left, value right.
     pub fn list_tile_info(
         ui: &mut egui::Ui,
         label: impl Into<egui::WidgetText>,
         value: impl Into<egui::WidgetText>,
     ) {
         let label = label.into();
-        if Self::row_filtered(label.text()) { return; }
+        if Self::row_filtered(label.text()) {
+            return;
+        }
         Self::maybe_draw_category_header(ui);
-        ui.vertical(|ui| {
-            let value: egui::WidgetText = value.into();
-            // Measure value text so label column gets all remaining space.
-            let val_str = value.text().to_string();
-            let val_galley = ui.painter().layout_no_wrap(
-                val_str,
-                ui.style().text_styles[&egui::TextStyle::Body].clone(),
-                egui::Color32::WHITE,
-            );
-            let val_w   = (val_galley.size().x + 16.0).max(40.0);
-            let avail   = ui.available_width();
-            let label_w = (avail - val_w - 8.0).max(40.0);
+        let value: egui::WidgetText = value.into();
+        let val_color = get_global_color("onSurfaceVariant");
+        let val_str = value.text().to_string();
+        let val_galley = ui.painter().layout_no_wrap(
+            val_str.clone(),
+            ui.style().text_styles[&egui::TextStyle::Body].clone(),
+            val_color,
+        );
+        let val_w = (val_galley.size().x + 12.0).max(40.0);
+        let avail = ui.available_width();
+        let label_w = (avail - val_w - 12.0).max(40.0);
 
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 8.0;
+        ui.allocate_ui_with_layout(
+            egui::vec2(avail, LIST_TILE_H),
+            egui::Layout::left_to_right(egui::Align::Center),
+            |ui| {
+                ui.spacing_mut().item_spacing.x = 12.0;
                 ui.allocate_ui_with_layout(
                     egui::vec2(label_w, LIST_TILE_H),
                     egui::Layout::left_to_right(egui::Align::Center),
-                    |ui| { ui.add(egui::Label::new(label).wrap()); },
+                    |ui| {
+                        ui.set_width(label_w);
+                        ui.add(egui::Label::new(label).wrap());
+                    },
                 );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.add(egui::Label::new(value).wrap());
+                    ui.scope(|ui| {
+                        ui.visuals_mut().override_text_color = None;
+                        ui.add(
+                            egui::Label::new(egui::RichText::new(val_str).color(val_color)).wrap(),
+                        );
+                    });
                 });
-            });
-
-            ui.add_space(8.0);
-        });
+            },
+        );
     }
 
     /// String-select row: label on top, full-width outlined `MaterialSelect` below.
@@ -864,22 +1008,30 @@ impl ConfigEditor {
         options: &[String],
     ) {
         let label = label.into();
-        if Self::row_filtered(label.text()) { return; }
-        Self::maybe_draw_category_header(ui);
-        ui.add(egui::Label::new(label).wrap());
-        let avail = ui.available_width();
-        ui.data_mut(|d| d.insert_temp(egui::Id::new("grid_control_w"), avail));
-        let mut sel = options.iter().position(|o| o == current);
-        let mut select = MaterialSelect::new(&mut sel)
-            .variant(SelectVariant::Outlined)
-            .placeholder(current.as_str())
-            .width(avail)
-            .small();
-        for (i, o) in options.iter().enumerate() { select = select.option(i, o); }
-        if ui.push_id(id_salt, |ui| ui.add(select)).inner.changed() {
-            if let Some(i) = sel { *current = options[i].clone(); }
+        if Self::row_filtered(label.text()) {
+            return;
         }
-        ui.add_space(8.0);
+        Self::maybe_draw_category_header(ui);
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing.y = OPTION_CONTROL_GAP;
+            Self::label_row(ui, label, None);
+            let avail = ui.available_width();
+            ui.data_mut(|d| d.insert_temp(egui::Id::new("grid_control_w"), avail));
+            let mut sel = options.iter().position(|o| o == current);
+            let mut select = MaterialSelect::new(&mut sel)
+                .variant(SelectVariant::Outlined)
+                .placeholder(current.as_str())
+                .width(avail)
+                .compact(!cfg!(target_os = "android"));
+            for (i, o) in options.iter().enumerate() {
+                select = select.option(i, o);
+            }
+            if ui.push_id(id_salt, |ui| ui.add(select)).inner.changed() {
+                if let Some(i) = sel {
+                    *current = options[i].clone();
+                }
+            }
+        });
     }
 
     /// Number-field row: label on top, full-width `MaterialNumberField` below.
@@ -893,22 +1045,24 @@ impl ConfigEditor {
         suffix: Option<&str>,
     ) {
         let label = label.into();
-        if Self::row_filtered(label.text()) { return; }
+        if Self::row_filtered(label.text()) {
+            return;
+        }
         Self::maybe_draw_category_header(ui);
-        ui.add(egui::Label::new(label).wrap());
-        ui.add({
-            let mut field = MaterialNumberField::filled(value)
-                .range(range)
-                .speed(speed);
-            if Num::INTEGRAL {
-                field = field.decimals(0);
-            }
-            if let Some(s) = suffix {
-                field = field.suffix(s);
-            }
-            field
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing.y = OPTION_CONTROL_GAP;
+            Self::label_row(ui, label, None);
+            ui.add({
+                let mut field = MaterialNumberField::filled(value).range(range).speed(speed);
+                if Num::INTEGRAL {
+                    field = field.decimals(0);
+                }
+                if let Some(s) = suffix {
+                    field = field.suffix(s);
+                }
+                field
+            });
         });
-        ui.add_space(8.0);
     }
 
     /// Supporting text row — rendered below a setting like the body text in
@@ -923,13 +1077,7 @@ impl ConfigEditor {
         // even when the parent tab sets override_text_color = onSurfaceVariant.
         ui.scope(|ui| {
             ui.visuals_mut().override_text_color = None;
-            ui.add(egui::Label::new(
-                egui::RichText::new(text_str)
-                    .size(11.5)
-                    .color(color)
-            ).wrap());
+            ui.add(egui::Label::new(egui::RichText::new(text_str).size(11.5).color(color)).wrap());
         });
-        ui.add_space(2.0);
     }
-
 }

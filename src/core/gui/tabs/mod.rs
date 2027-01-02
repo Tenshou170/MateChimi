@@ -1,4 +1,4 @@
-use crate::core::gui::config::ConfigEditor;
+use crate::core::gui::config::{ConfigEditor, OPTION_ROW_GAP};
 
 pub mod general;
 pub mod graphics;
@@ -24,19 +24,29 @@ pub(crate) fn collapsible_section(
         id,
         default_open,
     );
-    let cr = egui_material3::theme::get_global_corner_radius().unwrap_or(12.0);
-    let fill = egui_material3::theme::get_global_color("surfaceContainerLow");
+    let cr = egui_material3::theme::get_global_card_corner_radius().unwrap_or(16.0);
+    let cr_u8 = cr.round().clamp(0.0, 255.0) as u8;
+    let fill = egui_material3::theme::get_global_color("surfaceContainerHigh");
     let primary = egui_material3::theme::get_global_color("primary");
     let outline = egui_material3::theme::get_global_color("outlineVariant");
     let title = title.into();
+    let is_open = state.is_open();
 
+    // Tonal surfaceContainerHigh card with subtle outlineVariant border
+    // (HachiDroid SectionCard / morphe-manager CardBorder).
     egui::Frame::NONE
         .fill(fill)
-        .corner_radius(cr)
-        .inner_margin(egui::Margin::symmetric(12, 6))
+        .stroke(egui::Stroke::new(
+            1.0_f32,
+            outline.linear_multiply(egui_material3::tokens::accent_alpha::BORDER),
+        ))
+        .corner_radius(egui::CornerRadius::same(cr_u8))
+        .inner_margin(egui::Margin::ZERO)
         .show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 0.0;
             ui.set_width(ui.available_width());
-            let header_h = 34.0;
+
+            let header_h = 38.0;
             let (rect, resp) = ui.allocate_exact_size(
                 egui::vec2(ui.available_width(), header_h),
                 egui::Sense::click(),
@@ -44,10 +54,29 @@ pub(crate) fn collapsible_section(
             if resp.clicked() {
                 state.toggle(ui);
             }
+
+            // Subtle tinted header band when expanded (HachiDroid CardHeader / morphe-manager AccentAlpha).
+            let header_corners = if is_open {
+                egui::CornerRadius {
+                    nw: cr_u8,
+                    ne: cr_u8,
+                    sw: 0,
+                    se: 0,
+                }
+            } else {
+                egui::CornerRadius::same(cr_u8)
+            };
+            if is_open {
+                ui.painter().rect_filled(
+                    rect,
+                    header_corners,
+                    primary.linear_multiply(egui_material3::tokens::accent_alpha::CARD_HEADER),
+                );
+            }
             if resp.hovered() {
                 let hover = egui_material3::theme::get_global_color("onSurface")
                     .linear_multiply(0.06);
-                ui.painter().rect_filled(rect.expand2(egui::vec2(6.0, 2.0)), (cr - 4.0).max(4.0), hover);
+                ui.painter().rect_filled(rect, header_corners, hover);
             }
 
             let galley = ui.painter().layout_no_wrap(
@@ -56,13 +85,13 @@ pub(crate) fn collapsible_section(
                 primary,
             );
             ui.painter().galley(
-                egui::pos2(rect.min.x + 2.0, rect.center().y - galley.size().y * 0.5),
+                egui::pos2(rect.min.x + 14.0, rect.center().y - galley.size().y * 0.5),
                 galley,
                 primary,
             );
 
             // Crisp vector chevron (avoids missing glyph issues across fonts)
-            let c = egui::pos2(rect.max.x - 10.0, rect.center().y);
+            let c = egui::pos2(rect.max.x - 16.0, rect.center().y);
             let s = 4.5;
             let stroke = egui::Stroke::new(1.8_f32, primary);
             let pts = if state.is_open() {
@@ -82,16 +111,18 @@ pub(crate) fn collapsible_section(
             ui.painter().line_segment([pts[1], pts[2]], stroke);
 
             if state.is_open() {
-                ui.add_space(2.0);
                 let y = ui.cursor().top();
                 ui.painter().line_segment(
                     [egui::pos2(rect.min.x, y), egui::pos2(rect.max.x, y)],
-                    egui::Stroke::new(1.0_f32, outline.linear_multiply(0.5)),
+                    egui::Stroke::new(1.0_f32, outline.linear_multiply(0.45)),
                 );
-                ui.add_space(8.0);
-                add_contents(ui);
+                egui::Frame::NONE
+                    .inner_margin(egui::Margin::symmetric(12, 8))
+                    .show(ui, |ui| {
+                        ui.spacing_mut().item_spacing.y = OPTION_ROW_GAP;
+                        add_contents(ui);
+                    });
             }
         });
     state.store(ui.ctx());
-    ui.add_space(8.0);
 }
