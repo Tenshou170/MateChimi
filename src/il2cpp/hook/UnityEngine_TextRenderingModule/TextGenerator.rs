@@ -406,17 +406,60 @@ fn resolve_ancestor(mut transform: *mut Il2CppObject, levels: u32, label: &str, 
     transform
 }
 
-fn apply_sibling_overrides(anchor: *mut Il2CppObject, names: &str, properties: &CommonOverrides, dbg: bool) {
-    for sib_name in names.split(',').map(|s| s.trim()).filter(|s| !s.is_empty()) {
-        if let Some(sibling) = find_sibling_by_name(anchor, sib_name) {
+fn apply_sibling_overrides(
+    anchor: *mut Il2CppObject,
+    names: Option<&str>,
+    index: Option<usize>,
+    properties: &CommonOverrides,
+    dbg: bool,
+) {
+    let mut matched_any = false;
+    if let Some(names) = names {
+        for name in names.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+            matched_any = true;
+            if let Some(sibling) = find_sibling_by_name(anchor, Some(name), index) {
+                if dbg {
+                    debug!(
+                        "[SiblingOffset] FOUND SIBLING: [{}] (index: {:?}) Transform: {:#x}",
+                        name, index, sibling as usize
+                    );
+                }
+                apply_common_overrides(sibling, properties, dbg);
+            } else if dbg {
+                let parent = Transform::get_parent(anchor);
+                let parent_name = if parent.is_null() {
+                    "null".to_string()
+                } else {
+                    get_hierarchy_path(parent)
+                };
+                debug!(
+                    "[SiblingOffset] NOT FOUND Name: [{}] (index: {:?}) Under Parent: [{}] of Anchor: {:#x}",
+                    name, index, parent_name, anchor as usize
+                );
+            }
+        }
+    }
+
+    if !matched_any && index.is_some() {
+        if let Some(sibling) = find_sibling_by_name(anchor, None, index) {
             if dbg {
-                debug!("[SiblingOffset] FOUND SIBLING: [{}] Transform: {:#x}", sib_name, sibling as usize);
+                debug!(
+                    "[SiblingOffset] FOUND SIBLING: (index: {:?}) Transform: {:#x}",
+                    index, sibling as usize
+                );
             }
             apply_common_overrides(sibling, properties, dbg);
         } else if dbg {
             let parent = Transform::get_parent(anchor);
-            let parent_name = if parent.is_null() { "null".to_string() } else { get_hierarchy_path(parent) };
-            debug!("[SiblingOffset] NOT FOUND Name: [{}] Under Parent: [{}] of Anchor: {:#x}", sib_name, parent_name, anchor as usize);
+            let parent_name = if parent.is_null() {
+                "null".to_string()
+            } else {
+                get_hierarchy_path(parent)
+            };
+            debug!(
+                "[SiblingOffset] NOT FOUND (index: {:?}) Under Parent: [{}] of Anchor: {:#x}",
+                index, parent_name, anchor as usize
+            );
         }
     }
 }
@@ -445,7 +488,7 @@ fn apply_position_offsets(context: *mut Il2CppObject, fallback: *mut Il2CppObjec
                 position_offset_y: props.sibling_offset_y,
                 ..Default::default()
             };
-            apply_sibling_overrides(resolved, sib_name, &sib_props, dbg);
+            apply_sibling_overrides(resolved, Some(sib_name), None, &sib_props, dbg);
         }
     }
 
@@ -455,22 +498,52 @@ fn apply_position_offsets(context: *mut Il2CppObject, fallback: *mut Il2CppObjec
             if anchor.is_null() { continue; }
             let ancestor_levels = sib.target_ancestor.or(props.sibling_target_ancestor).or(props.position_target_ancestor).unwrap_or(0);
             let resolved = resolve_ancestor(anchor, ancestor_levels, "SIBLING", dbg);
-            apply_sibling_overrides(resolved, &sib.name, &sib.properties, dbg);
+            apply_sibling_overrides(
+                resolved,
+                sib.name.as_deref(),
+                sib.index,
+                &sib.properties,
+                dbg,
+            );
         }
     }
 }
 
-fn find_sibling_by_name(anchor: *mut Il2CppObject, sibling_name: &str) -> Option<*mut Il2CppObject> {
+fn find_sibling_by_name(
+    anchor: *mut Il2CppObject,
+    sibling_name: Option<&str>,
+    index: Option<usize>,
+) -> Option<*mut Il2CppObject> {
     if anchor.is_null() { return None; }
     let parent = Transform::get_parent(anchor);
     if parent.is_null() { return None; }
 
-    let parts: Vec<&str> = sibling_name.split('/').collect();
+    let Some(name_path) = sibling_name.map(str::trim).filter(|s| !s.is_empty()) else {
+        let index = i32::try_from(index?).ok()?;
+        let child_count = Transform::get_childCount(parent);
+        if index >= child_count { return None; }
+        let child = Transform::GetChild(parent, index);
+        return (!child.is_null()).then_some(child);
+    };
+
     let mut current = parent;
 
-    for part in parts {
-        let mut found = null_mut();
+    for (part_idx, part) in name_path.split('/').enumerate() {
         let child_count = Transform::get_childCount(current);
+        let mut found = null_mut();
+        if part_idx == 0 {
+            if let Some(index) = index {
+                let Ok(index) = i32::try_from(index) else { return None; };
+                if index >= child_count { return None; }
+                let child = Transform::GetChild(current, index);
+                if child.is_null() || unsafe { (*child).name().trim() != part.trim() } {
+                    return None;
+                }
+                current = child;
+                continue;
+            }
+        }
+
         for i in 0..child_count {
             let child = Transform::GetChild(current, i);
             if child.is_null() { continue; }

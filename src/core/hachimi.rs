@@ -39,8 +39,8 @@ pub const UMAPATCHER_UPDATER_DEEPLINK: &str = "umapatcher-edge://update-hachimi"
 pub static CONFIG_LOAD_ERROR: AtomicBool = AtomicBool::new(false);
 
 fn default_config_field_order() -> Vec<String> {
-    let value = serde_json::to_value(&Config::default())
-        .expect("default Config must serialize to JSON");
+    let value =
+        serde_json::to_value(&Config::default()).expect("default Config must serialize to JSON");
     let obj = value
         .as_object()
         .expect("default Config JSON must be an object");
@@ -70,7 +70,12 @@ fn caption_config_fields() -> Vec<String> {
 }
 
 fn config_legacy_alias_map() -> FnvHashMap<&'static str, &'static str> {
-    FnvHashMap::from_iter([("caption_log_enable", "caption_show_log_enable")])
+    FnvHashMap::from_iter([
+        ("caption_log_enable", "caption_show_log_enable"),
+        ("tl_auto_updater_mode", "bg_update_mode"),
+        ("tl_auto_updater_interval_sec", "bg_update_interval_sec"),
+        ("ui_accent_color", "ui_theme_seed"),
+    ])
 }
 pub struct Hachimi {
     // Hooking stuff
@@ -198,7 +203,13 @@ impl Hachimi {
             target_fps: AtomicI32::new(config.target_fps.map(|v| v.clamp(30, 240)).unwrap_or(-1)),
 
             #[cfg(target_os = "windows")]
-            target_fps_unfocused: AtomicI32::new(config.windows.target_fps_unfocused.map(|v| v.clamp(1, 240)).unwrap_or(-1)),
+            target_fps_unfocused: AtomicI32::new(
+                config
+                    .windows
+                    .target_fps_unfocused
+                    .map(|v| v.clamp(1, 240))
+                    .unwrap_or(-1),
+            ),
 
             #[cfg(target_os = "windows")]
             vsync_count: AtomicI32::new(config.windows.vsync_count),
@@ -226,6 +237,42 @@ impl Hachimi {
         } else {
             1.0
         };
+        config.gui_scale = if config.gui_scale.is_finite() {
+            config.gui_scale.clamp(0.25, 4.0)
+        } else {
+            1.0
+        };
+        config.ui_scale = if config.ui_scale.is_finite() {
+            config.ui_scale.clamp(0.25, 4.0)
+        } else {
+            1.0
+        };
+        config.ui_animation_scale = if config.ui_animation_scale.is_finite() {
+            config.ui_animation_scale.clamp(0.0, 4.0)
+        } else {
+            1.0
+        };
+        config.ui_window_rounding = if config.ui_window_rounding.is_finite() {
+            config
+                .ui_window_rounding
+                .clamp(0.0, crate::core::theme::MAX_WINDOW_CORNER_RADIUS)
+        } else {
+            Config::default_ui_window_rounding()
+        };
+        if let Some(card_r) = config.ui_card_rounding.as_mut() {
+            *card_r = if card_r.is_finite() {
+                card_r.clamp(0.0, crate::core::theme::MAX_CARD_CORNER_RADIUS)
+            } else {
+                config.ui_window_rounding
+            };
+        }
+        config.ui_button_rounding = if config.ui_button_rounding.is_finite() {
+            config
+                .ui_button_rounding
+                .clamp(0.0, crate::core::theme::MAX_BUTTON_CORNER_RADIUS)
+        } else {
+            Config::default_ui_button_rounding()
+        };
     }
 
     fn load_config(data_dir: &Path, _region: &Region) -> Result<Config, Error> {
@@ -252,7 +299,8 @@ impl Hachimi {
                     // Preserve only genuinely malformed input as a corrupt backup.
                     // If the file is syntactically valid JSON, we should prefer repairing it
                     // in-place rather than masking it as corruption.
-                    let is_syntactically_valid = serde_json::from_str::<serde_json::Value>(&original_text).is_ok();
+                    let is_syntactically_valid =
+                        serde_json::from_str::<serde_json::Value>(&original_text).is_ok();
                     if !is_syntactically_valid {
                         CONFIG_LOAD_ERROR.store(true, std::sync::atomic::Ordering::Release);
 
@@ -265,7 +313,10 @@ impl Hachimi {
                             config_path.with_extension(format!("corrupt.{}.json", now))
                         };
                         if let Err(e2) = fs::write(&backup_path, &original_text) {
-                            error!("Failed to write corrupted config to {:?}: {}", backup_path, e2);
+                            error!(
+                                "Failed to write corrupted config to {:?}: {}",
+                                backup_path, e2
+                            );
                         } else {
                             info!("Moved corrupted config to {:?}", backup_path);
                         }
@@ -298,48 +349,52 @@ impl Hachimi {
         #[cfg(target_os = "android")]
         let platform_obj = obj.get("android").and_then(serde_json::Value::as_object);
 
+        // 1. Copy only explicitly present canonical values first so legacy
+        // aliases and migrations below are not shadowed by defaults.
         for key in canonical_fields.iter() {
             if key == "ui_theme_json" {
                 continue;
             }
 
-            let value = if key == "config_schema_version" {
-                Some(serde_json::Value::Number(2.into()))
-            } else {
-                // Prefer the user's saved value, falling back to the legacy
-                // nested platform object, then to the canonical default.
-                // Writing the default explicitly prevents serde's
-                // `default = "fn"` from silently overriding a key the user
-                // explicitly set to a non-default value in a prior session.
-                obj.get(key).cloned()
-                    .or_else(|| platform_obj.and_then(|nested| nested.get(key).cloned()))
-                    .or_else(|| canonical_defaults.get(key).cloned())
-            };
+            if key == "config_schema_version" {
+                new_obj.insert(key.clone(), serde_json::Value::Number(2.into()));
+                continue;
+            }
+
+            let value = obj
+                .get(key)
+                .cloned()
+                .or_else(|| platform_obj.and_then(|nested| nested.get(key).cloned()));
 
             if let Some(value) = value {
                 new_obj.insert(key.clone(), value);
             }
         }
 
+        // 2. Apply known legacy / cross-fork aliases (pre-rebrand MateChimi,
+        // upstream Hachimi-Edge, kairusds, Rekoiru, RekoChimi) before filling
+        // defaults.
         let legacy_aliases = config_legacy_alias_map();
         for (legacy_key, canonical_key) in legacy_aliases {
             if new_obj.contains_key(canonical_key) || !canonical_set.contains(canonical_key) {
                 continue;
             }
 
-            let value = obj.get(legacy_key).cloned().or_else(|| {
-                platform_obj.and_then(|nested| nested.get(legacy_key).cloned())
-            });
+            let value = obj
+                .get(legacy_key)
+                .cloned()
+                .or_else(|| platform_obj.and_then(|nested| nested.get(legacy_key).cloned()));
 
             if let Some(value) = value {
                 new_obj.insert(canonical_key.to_string(), value);
             }
         }
 
-        // Migrate legacy ui_translucent_windows (bool) → ui_translucency_mode (enum string).
-        // Only runs when the old key exists and the new key hasn't been set yet.
+        // 3. Migrate legacy ui_translucent_windows (bool) → ui_translucency_mode.
         if !new_obj.contains_key("ui_translucency_mode") {
-            let legacy_bool = obj.get("ui_translucent_windows")
+            let legacy_bool = obj
+                .get("ui_translucent_windows")
+                .or_else(|| platform_obj.and_then(|nested| nested.get("ui_translucent_windows")))
                 .and_then(|v| v.as_bool())
                 .unwrap_or(false);
             if legacy_bool {
@@ -350,8 +405,61 @@ impl Hachimi {
             }
         }
 
-        let new_value = serde_json::Value::Object(new_obj);
-        utils::write_json_file(&new_value, config_path)
+        // 4. Migrate legacy caption_log_enable inside nested caption object.
+        if let Some(serde_json::Value::Object(caption_obj)) = new_obj.get_mut("caption") {
+            if !caption_obj.contains_key("caption_show_log_enable") {
+                if let Some(val) = caption_obj.remove("caption_log_enable") {
+                    caption_obj.insert("caption_show_log_enable".to_string(), val);
+                }
+            } else {
+                caption_obj.remove("caption_log_enable");
+            }
+        }
+
+        // 5. Fill any remaining missing canonical keys with defaults so serde's
+        // field-level `default = "fn"` never silently masks explicit values.
+        for key in canonical_fields.iter() {
+            if key == "ui_theme_json" || new_obj.contains_key(key) {
+                continue;
+            }
+            if let Some(default_val) = canonical_defaults.get(key) {
+                new_obj.insert(key.clone(), default_val.clone());
+            }
+        }
+
+        // 6. If the combined object still fails to deserialize as `Config`
+        // (for example due to a removed enum variant or mismatched type from
+        // another fork), reset only the offending field(s) to their defaults
+        // instead of wiping the entire config.
+        let mut candidate = serde_json::Value::Object(new_obj);
+        if serde_json::from_value::<Config>(candidate.clone()).is_err() {
+            if let Some(map) = candidate.as_object_mut() {
+                for key in canonical_fields.iter() {
+                    if key == "ui_theme_json" || key == "config_schema_version" {
+                        continue;
+                    }
+                    let Some(default_val) = canonical_defaults.get(key) else {
+                        continue;
+                    };
+                    if let Some(current) = map.get(key).cloned() {
+                        // Quick check: build a default Config map with just this key overridden.
+                        let mut probe = canonical_defaults.clone();
+                        probe.insert(key.clone(), current);
+                        if serde_json::from_value::<Config>(serde_json::Value::Object(probe))
+                            .is_err()
+                        {
+                            warn!(
+                                "sanitize_config: resetting invalid field '{}' to default",
+                                key
+                            );
+                            map.insert(key.clone(), default_val.clone());
+                        }
+                    }
+                }
+            }
+        }
+
+        utils::write_json_file(&candidate, config_path)
     }
 
     /// Retain only the current canonical config schema, transform known legacy aliases,
@@ -373,7 +481,10 @@ impl Hachimi {
         };
 
         if let Err(e) = Self::sanitize_config_raw(&raw, config_path) {
-            error!("sanitize_config: failed to sanitize {:?}: {}", config_path, e);
+            error!(
+                "sanitize_config: failed to sanitize {:?}: {}",
+                config_path, e
+            );
         }
     }
 
@@ -392,11 +503,18 @@ impl Hachimi {
         #[cfg(target_os = "windows")]
         {
             self.target_fps.store(
-                new_config.target_fps.map(|v| v.clamp(30, 240)).unwrap_or(-1),
+                new_config
+                    .target_fps
+                    .map(|v| v.clamp(30, 240))
+                    .unwrap_or(-1),
                 std::sync::atomic::Ordering::Relaxed,
             );
             self.target_fps_unfocused.store(
-                new_config.windows.target_fps_unfocused.map(|v| v.clamp(1, 240)).unwrap_or(-1),
+                new_config
+                    .windows
+                    .target_fps_unfocused
+                    .map(|v| v.clamp(1, 240))
+                    .unwrap_or(-1),
                 std::sync::atomic::Ordering::Relaxed,
             );
             self.window_always_on_top.store(
@@ -444,7 +562,11 @@ impl Hachimi {
                 std::sync::atomic::Ordering::Relaxed,
             );
             self.target_fps_unfocused.store(
-                config.windows.target_fps_unfocused.map(|v| v.clamp(1, 240)).unwrap_or(-1),
+                config
+                    .windows
+                    .target_fps_unfocused
+                    .map(|v| v.clamp(1, 240))
+                    .unwrap_or(-1),
                 std::sync::atomic::Ordering::Relaxed,
             );
             self.window_always_on_top.store(
@@ -470,7 +592,9 @@ impl Hachimi {
         // runtime picks up the new repo's files.
         if self.config.load().selected_tl_repo_id != old_tl_repo_id {
             self.load_localized_data();
-            crate::core::gui::request_notification(crate::core::gui::NotificationRequest::TLRepoChanged);
+            crate::core::gui::request_notification(
+                crate::core::gui::NotificationRequest::TLRepoChanged,
+            );
         }
 
         crate::core::captions::Captions::reposition_scheduled();
@@ -736,7 +860,16 @@ impl Hachimi {
     pub fn on_hooking_finished(&self) {
         // Ensure only one thread performs the one-time initialization. If another
         // thread already set the flag, return early.
-        if self.hooking_finished.compare_exchange(false, true, atomic::Ordering::AcqRel, atomic::Ordering::Relaxed).is_err() {
+        if self
+            .hooking_finished
+            .compare_exchange(
+                false,
+                true,
+                atomic::Ordering::AcqRel,
+                atomic::Ordering::Relaxed,
+            )
+            .is_err()
+        {
             return;
         }
 
@@ -746,7 +879,10 @@ impl Hachimi {
 
         // One line instead of dozens of scattered warnings: what this client's
         // assemblies do not provide, and therefore which features are hidden.
-        info!("Client capabilities unavailable: [{}]", crate::core::capabilities::unavailable_list());
+        info!(
+            "Client capabilities unavailable: [{}]",
+            crate::core::capabilities::unavailable_list()
+        );
         crate::il2cpp::hook::umamusume::GameSystem::on_game_initialized();
 
         let config = self.config.load();
@@ -808,7 +944,8 @@ impl Hachimi {
                     // Wait for the GUI to initialize so update dialogs/notifications aren't dropped
                     // on slower Android/Vulkan startups.
                     if !hachimi.config.load().disable_gui {
-                        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+                        let deadline =
+                            std::time::Instant::now() + std::time::Duration::from_secs(30);
                         while crate::core::Gui::instance().is_none() {
                             if std::time::Instant::now() >= deadline {
                                 warn!("Auto update check skipped: GUI did not initialize in time");
@@ -824,13 +961,16 @@ impl Hachimi {
                     }
                     // Check for hachimi updates first, then translations
                     // Don't auto check for tl updates if a newer mod version is available
-                    hachimi.updater.clone().check_for_updates(true, |new_update| {
-                        let hachimi = Hachimi::instance();
-                        let config = hachimi.config.load();
-                        if !new_update && !config.translator_mode {
-                            hachimi.tl_updater.clone().check_for_updates_transient();
-                        }
-                    });
+                    hachimi
+                        .updater
+                        .clone()
+                        .check_for_updates(true, |new_update| {
+                            let hachimi = Hachimi::instance();
+                            let config = hachimi.config.load();
+                            if !new_update && !config.translator_mode {
+                                hachimi.tl_updater.clone().check_for_updates_transient();
+                            }
+                        });
                 })
                 .ok();
         }
@@ -936,6 +1076,64 @@ impl Default for UiColorSchemeMode {
     }
 }
 
+/// Material Design 3 dynamic palette variant (mirrors Android's System colors picker).
+#[derive(Deserialize, Serialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum UiPaletteVariant {
+    #[default]
+    TonalSpot,
+    Neutral,
+    Vibrant,
+    Expressive,
+    Rainbow,
+    FruitSalad,
+    Fidelity,
+    Content,
+    Monochrome,
+}
+
+impl UiPaletteVariant {
+    pub const ALL: [UiPaletteVariant; 9] = [
+        Self::TonalSpot,
+        Self::Neutral,
+        Self::Vibrant,
+        Self::Expressive,
+        Self::Rainbow,
+        Self::FruitSalad,
+        Self::Fidelity,
+        Self::Content,
+        Self::Monochrome,
+    ];
+
+    pub fn to_m3(self) -> egui_material3::color::Variant {
+        use egui_material3::color::Variant;
+        match self {
+            Self::TonalSpot => Variant::TonalSpot,
+            Self::Neutral => Variant::Neutral,
+            Self::Vibrant => Variant::Vibrant,
+            Self::Expressive => Variant::Expressive,
+            Self::Rainbow => Variant::Rainbow,
+            Self::FruitSalad => Variant::FruitSalad,
+            Self::Fidelity => Variant::Fidelity,
+            Self::Content => Variant::Content,
+            Self::Monochrome => Variant::Monochrome,
+        }
+    }
+
+    pub fn locale_key(self) -> &'static str {
+        match self {
+            Self::TonalSpot => "theme_editor.variant_tonal_spot",
+            Self::Neutral => "theme_editor.variant_neutral",
+            Self::Vibrant => "theme_editor.variant_vibrant",
+            Self::Expressive => "theme_editor.variant_expressive",
+            Self::Rainbow => "theme_editor.variant_rainbow",
+            Self::FruitSalad => "theme_editor.variant_fruit_salad",
+            Self::Fidelity => "theme_editor.variant_fidelity",
+            Self::Content => "theme_editor.variant_content",
+            Self::Monochrome => "theme_editor.variant_monochrome",
+        }
+    }
+}
+
 /// Controls which surfaces receive the background-transparency effect.
 ///
 /// - `None`    — all windows are fully opaque (default).
@@ -952,23 +1150,6 @@ pub enum UiTranslucencyMode {
 impl Default for UiTranslucencyMode {
     fn default() -> Self {
         Self::None
-    }
-}
-
-/// Controls which UI elements are affected by the corner radius setting.
-///
-/// - `All`     — all elements (windows, cards, and buttons) follow corner radius.
-/// - `Cards`   — windows and floating cards follow corner radius; buttons remain pill-shaped.
-/// - `Windows` — only modal windows and dialogs follow corner radius.
-#[derive(Deserialize, Serialize, Clone, Copy, PartialEq, Eq, Debug)]
-pub enum UiRoundingMode {
-    All,
-    Cards,
-    Windows,
-}
-impl Default for UiRoundingMode {
-    fn default() -> Self {
-        Self::All
     }
 }
 
@@ -1001,7 +1182,7 @@ pub struct RaceDirectorConfig {
 impl Default for RaceDirectorConfig {
     fn default() -> Self {
         Self {
-            enabled: true,
+            enabled: false,
             show_tower: true,
             show_followed: true,
             show_winprob: true,
@@ -1091,7 +1272,8 @@ impl CaptionConfig {
 
 #[derive(Deserialize, Serialize, Copy, Clone, Default, Eq, PartialEq, Hash)]
 pub enum SmaaQuality {
-    #[default] Off,
+    #[default]
+    Off,
     Fxaa,
     Low,
     Medium,
@@ -1243,14 +1425,18 @@ pub struct Config {
     pub ui_contrast_level: UiContrastLevel,
     #[serde(default)]
     pub ui_color_scheme_mode: UiColorSchemeMode,
+    #[serde(default)]
+    pub ui_palette_variant: UiPaletteVariant,
     #[serde(default, skip_serializing_if = "std::collections::HashMap::is_empty")]
     pub ui_manual_colors: std::collections::HashMap<String, [u8; 3]>,
     #[serde(default = "Config::default_ui_surface_alpha")]
     pub ui_surface_alpha: u8,
     #[serde(default = "Config::default_ui_window_rounding")]
     pub ui_window_rounding: f32,
-    #[serde(default = "Config::default_ui_rounding_mode")]
-    pub ui_rounding_mode: UiRoundingMode,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ui_card_rounding: Option<f32>,
+    #[serde(default = "Config::default_ui_button_rounding")]
+    pub ui_button_rounding: f32,
     /// Translucency scope.  The old `ui_translucent_windows: true` serialises
     /// as `"ui_translucency_mode": "Full"` going forward; existing configs that
     /// only have the legacy bool key are migrated by the custom deserialiser below.
@@ -1346,7 +1532,7 @@ pub struct Config {
     pub champions_live_year: i32,
     #[serde(default)]
     pub hide_now_loading: bool,
-    #[serde(default = "Config::default_true")]
+    #[serde(default)]
     pub race_playback_slider: bool,
     #[serde(default = "Config::default_true")]
     pub race_playback_slider_always: bool,
@@ -1447,6 +1633,10 @@ pub struct Config {
 }
 
 impl Config {
+    pub fn effective_ui_card_rounding(&self) -> f32 {
+        self.ui_card_rounding.unwrap_or(self.ui_window_rounding)
+    }
+
     pub fn default_true() -> bool {
         true
     }
@@ -1504,8 +1694,8 @@ impl Config {
     pub fn default_ui_window_rounding() -> f32 {
         10.0
     }
-    pub fn default_ui_rounding_mode() -> UiRoundingMode {
-        UiRoundingMode::All
+    pub fn default_ui_button_rounding() -> f32 {
+        10.0
     }
     fn default_config_schema_version() -> u32 {
         2
@@ -1732,7 +1922,9 @@ impl CommonOverrides {
 
 #[derive(Deserialize, Serialize, Clone, Default)]
 pub struct SiblingOverride {
-    pub name: String,
+    #[serde(default)]
+    pub name: Option<String>,
+    pub index: Option<usize>,
     pub target_ancestor: Option<u32>,
     #[serde(flatten)]
     pub properties: CommonOverrides,
@@ -1869,7 +2061,6 @@ pub struct CustomRubyDef {
     pub char_y: f32,
     pub ruby_text: String,
 }
-
 
 impl LocalizedData {
     fn new(config: &Config, ld_path: Option<PathBuf>) -> Result<LocalizedData, Error> {
@@ -2055,7 +2246,10 @@ impl LocalizedData {
     }
 
     pub fn load_custom_story_ruby(&self, ast_ruby_name: &str) -> Option<Vec<CustomRubyBlock>> {
-        let filename = ast_ruby_name.split('/').next_back().unwrap_or(ast_ruby_name);
+        let filename = ast_ruby_name
+            .split('/')
+            .next_back()
+            .unwrap_or(ast_ruby_name);
 
         let filename_no_ext = filename.strip_suffix(".asset").unwrap_or(filename);
 
@@ -2288,7 +2482,10 @@ impl Default for SkillFormatting {
 
 #[cfg(test)]
 mod tests {
-    use super::{caption_config_fields, default_config_field_order, CaptionConfig, Config, Hachimi, Region};
+    use super::{
+        caption_config_fields, default_config_field_order, CaptionConfig, Config, Hachimi, Region,
+        TextPropertyOverrides,
+    };
     use std::fs;
     use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -2298,7 +2495,11 @@ mod tests {
         let caption_fields = caption_config_fields();
 
         for field in caption_fields {
-            assert!(order.contains(&field), "caption field '{}' is missing from canonical order", field);
+            assert!(
+                order.contains(&field),
+                "caption field '{}' is missing from canonical order",
+                field
+            );
         }
     }
 
@@ -2323,7 +2524,10 @@ mod tests {
         expected.sort();
         actual.sort();
 
-        assert_eq!(actual, expected, "caption config fields changed unexpectedly");
+        assert_eq!(
+            actual, expected,
+            "caption config fields changed unexpectedly"
+        );
     }
 
     #[test]
@@ -2332,33 +2536,141 @@ mod tests {
     }
 
     #[test]
+    fn config_ignores_legacy_rounding_target() {
+        let mut value =
+            serde_json::to_value(Config::default()).expect("default Config must serialize");
+        value
+            .as_object_mut()
+            .expect("Config must serialize to an object")
+            .insert(
+                "ui_rounding_mode".to_string(),
+                serde_json::Value::String("All".to_string()),
+            );
+
+        let config: Config =
+            serde_json::from_value(value).expect("legacy rounding target should be ignored");
+        assert_eq!(
+            config.ui_window_rounding,
+            Config::default_ui_window_rounding()
+        );
+        assert_eq!(
+            config.ui_button_rounding,
+            Config::default_ui_button_rounding()
+        );
+        assert_eq!(
+            config.effective_ui_card_rounding(),
+            Config::default_ui_window_rounding()
+        );
+    }
+
+    #[test]
+    fn card_rounding_falls_back_to_window_radius_until_set() {
+        let mut value =
+            serde_json::to_value(Config::default()).expect("default Config must serialize");
+        value["ui_window_rounding"] = serde_json::json!(18.0);
+        let legacy: Config =
+            serde_json::from_value(value.clone()).expect("legacy Config must deserialize");
+        assert_eq!(legacy.effective_ui_card_rounding(), 18.0);
+
+        value["ui_card_rounding"] = serde_json::json!(12.0);
+        let separated: Config =
+            serde_json::from_value(value).expect("separated Config must deserialize");
+        assert_eq!(separated.ui_window_rounding, 18.0);
+        assert_eq!(separated.effective_ui_card_rounding(), 12.0);
+    }
+
+    #[test]
     fn caption_config_default_is_serializable() {
-        let _ = serde_json::to_value(&CaptionConfig::default()).expect("default CaptionConfig must serialize");
+        let _ = serde_json::to_value(&CaptionConfig::default())
+            .expect("default CaptionConfig must serialize");
+    }
+
+    #[test]
+    fn sibling_overrides_accept_names_or_indices_and_keep_legacy_fields() {
+        let index_only: TextPropertyOverrides = serde_json::from_value(serde_json::json!({
+            "siblings": [{ "index": 2, "position_offset_x": 12.0 }]
+        }))
+        .expect("index-only sibling override must deserialize");
+        let index_only = index_only.siblings.expect("siblings present");
+        assert_eq!(index_only[0].name, None);
+        assert_eq!(index_only[0].index, Some(2));
+        assert_eq!(index_only[0].properties.position_offset_x, Some(12.0));
+
+        let named: TextPropertyOverrides = serde_json::from_value(serde_json::json!({
+            "siblings": [{ "name": "Label" }]
+        }))
+        .expect("named sibling override must deserialize");
+        let named = named.siblings.expect("siblings present");
+        assert_eq!(named[0].name.as_deref(), Some("Label"));
+        assert_eq!(named[0].index, None);
+
+        let legacy: TextPropertyOverrides = serde_json::from_value(serde_json::json!({
+            "sibling_name": "Label",
+            "sibling_offset_x": 8.0,
+            "sibling_target_ancestor": 1
+        }))
+        .expect("legacy sibling override must remain deserializable");
+        assert_eq!(legacy.sibling_name.as_deref(), Some("Label"));
+        assert_eq!(legacy.sibling_offset_x, Some(8.0));
+        assert_eq!(legacy.sibling_target_ancestor, Some(1));
     }
 
     #[test]
     fn sanitize_config_discards_unknown_and_deprecated_keys() {
         let mut data = serde_json::Map::new();
-        data.insert("language".to_string(), serde_json::Value::String("en".to_string()));
-        data.insert("config_schema_version".to_string(), serde_json::Value::Number(1.into()));
-        data.insert("ui_theme_json".to_string(), serde_json::Value::String("{}".to_string()));
-        data.insert("caption_log_enable".to_string(), serde_json::Value::Bool(true));
-        data.insert("some_custom_key".to_string(), serde_json::Value::String("custom".to_string()));
+        data.insert(
+            "language".to_string(),
+            serde_json::Value::String("en".to_string()),
+        );
+        data.insert(
+            "config_schema_version".to_string(),
+            serde_json::Value::Number(1.into()),
+        );
+        data.insert(
+            "ui_theme_json".to_string(),
+            serde_json::Value::String("{}".to_string()),
+        );
+        data.insert(
+            "caption_log_enable".to_string(),
+            serde_json::Value::Bool(true),
+        );
+        data.insert(
+            "some_custom_key".to_string(),
+            serde_json::Value::String("custom".to_string()),
+        );
 
         let json = serde_json::Value::Object(data);
-        let temp_dir = std::env::temp_dir().join(format!("hachimi_sanitize_test_{}", SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));
+        let temp_dir = std::env::temp_dir().join(format!(
+            "hachimi_sanitize_test_{}",
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
         fs::create_dir_all(&temp_dir).expect("create temp dir");
         let config_path = temp_dir.join("config.json");
-        fs::write(&config_path, serde_json::to_string(&json).expect("serialize test config")).expect("write temp config");
+        fs::write(
+            &config_path,
+            serde_json::to_string(&json).expect("serialize test config"),
+        )
+        .expect("write temp config");
 
         Hachimi::sanitize_config(&config_path);
 
-        let reloaded: serde_json::Value = serde_json::from_str(&fs::read_to_string(&config_path).expect("read sanitized config")).expect("parse sanitized config");
+        let reloaded: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&config_path).expect("read sanitized config"))
+                .expect("parse sanitized config");
         let obj = reloaded.as_object().expect("sanitized config object");
 
-        assert_eq!(obj.get("config_schema_version").and_then(|v| v.as_u64()), Some(2));
+        assert_eq!(
+            obj.get("config_schema_version").and_then(|v| v.as_u64()),
+            Some(2)
+        );
         assert!(!obj.contains_key("ui_theme_json"));
-        assert_eq!(obj.get("caption_show_log_enable").and_then(|v| v.as_bool()), Some(true));
+        assert_eq!(
+            obj.get("caption_show_log_enable").and_then(|v| v.as_bool()),
+            Some(true)
+        );
         assert!(!obj.contains_key("caption_log_enable"));
         assert!(!obj.contains_key("some_custom_key"));
     }
@@ -2366,24 +2678,51 @@ mod tests {
     #[test]
     fn sanitize_config_preserves_common_schema_from_legacy_aliases() {
         let mut data = serde_json::Map::new();
-        data.insert("language".to_string(), serde_json::Value::String("en".to_string()));
-        data.insert("target_fps".to_string(), serde_json::Value::Number(60.into()));
-        data.insert("caption_log_enable".to_string(), serde_json::Value::Bool(true));
-        data.insert("config_schema_version".to_string(), serde_json::Value::Number(1.into()));
+        data.insert(
+            "language".to_string(),
+            serde_json::Value::String("en".to_string()),
+        );
+        data.insert(
+            "target_fps".to_string(),
+            serde_json::Value::Number(60.into()),
+        );
+        data.insert(
+            "caption_log_enable".to_string(),
+            serde_json::Value::Bool(true),
+        );
+        data.insert(
+            "config_schema_version".to_string(),
+            serde_json::Value::Number(1.into()),
+        );
 
         let json = serde_json::Value::Object(data);
-        let temp_dir = std::env::temp_dir().join(format!("hachimi_alias_sanitize_test_{}", SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));
+        let temp_dir = std::env::temp_dir().join(format!(
+            "hachimi_alias_sanitize_test_{}",
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
         fs::create_dir_all(&temp_dir).expect("create temp dir");
         let config_path = temp_dir.join("config.json");
-        fs::write(&config_path, serde_json::to_string(&json).expect("serialize test config")).expect("write temp config");
+        fs::write(
+            &config_path,
+            serde_json::to_string(&json).expect("serialize test config"),
+        )
+        .expect("write temp config");
 
         Hachimi::sanitize_config(&config_path);
 
-        let reloaded: serde_json::Value = serde_json::from_str(&fs::read_to_string(&config_path).expect("read sanitized config")).expect("parse sanitized config");
+        let reloaded: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&config_path).expect("read sanitized config"))
+                .expect("parse sanitized config");
         let obj = reloaded.as_object().expect("sanitized config object");
 
         assert_eq!(obj.get("target_fps").and_then(|v| v.as_i64()), Some(60));
-        assert_eq!(obj.get("caption_show_log_enable").and_then(|v| v.as_bool()), Some(true));
+        assert_eq!(
+            obj.get("caption_show_log_enable").and_then(|v| v.as_bool()),
+            Some(true)
+        );
         assert!(!obj.contains_key("caption_log_enable"));
     }
 
@@ -2400,7 +2739,10 @@ mod tests {
 
         let temp_dir = std::env::temp_dir().join(format!(
             "hachimi_canonical_order_test_{}",
-            SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
         ));
         fs::create_dir_all(&temp_dir).expect("create temp dir");
         let config_path = temp_dir.join("config.json");
@@ -2414,8 +2756,14 @@ mod tests {
         let mut last_index = 0usize;
         for key in expected_order {
             let key_pattern = format!("\"{}\"", key);
-            let index = sanitized.find(&key_pattern).expect("canonical field must appear in sanitized output");
-            assert!(index >= last_index, "field '{}' appears out of canonical order", key);
+            let index = sanitized
+                .find(&key_pattern)
+                .expect("canonical field must appear in sanitized output");
+            assert!(
+                index >= last_index,
+                "field '{}' appears out of canonical order",
+                key
+            );
             last_index = index + key_pattern.len();
         }
     }
@@ -2437,7 +2785,10 @@ mod tests {
 
         let temp_dir = std::env::temp_dir().join(format!(
             "hachimi_duplicate_field_test_{}",
-            SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
         ));
         fs::create_dir_all(&temp_dir).expect("create temp dir");
         let config_path = temp_dir.join("config.json");
@@ -2448,14 +2799,20 @@ mod tests {
         let sanitized = fs::read_to_string(&config_path).expect("read sanitized config");
 
         // Must parse cleanly and contain exactly one occurrence of disable_translations.
-        let parsed: serde_json::Value = serde_json::from_str(&sanitized)
-            .expect("sanitized config must be valid JSON");
+        let parsed: serde_json::Value =
+            serde_json::from_str(&sanitized).expect("sanitized config must be valid JSON");
         let obj = parsed.as_object().expect("must be a JSON object");
         let occurrences = sanitized.matches("\"disable_translations\"").count();
-        assert_eq!(occurrences, 1, "sanitized config must deduplicate disable_translations");
+        assert_eq!(
+            occurrences, 1,
+            "sanitized config must deduplicate disable_translations"
+        );
         // serde_json::Value picks the last duplicate value when parsing — sanitizer
         // preserves that (true), so the canonical file should have true here.
-        assert_eq!(obj.get("disable_translations").and_then(|v| v.as_bool()), Some(true));
+        assert_eq!(
+            obj.get("disable_translations").and_then(|v| v.as_bool()),
+            Some(true)
+        );
 
         serde_json::from_str::<Config>(&sanitized)
             .expect("sanitized config must deserialize into Config");
@@ -2469,7 +2826,10 @@ mod tests {
         // (serde_json Value behaviour), so this specific input yields true.
         let temp_dir = std::env::temp_dir().join(format!(
             "hachimi_load_sanitize_test_{}",
-            SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
         ));
         fs::create_dir_all(&temp_dir).expect("create temp dir");
         let config_path = temp_dir.join("config.json");
@@ -2482,5 +2842,64 @@ mod tests {
         let config = Hachimi::load_config(&temp_dir, &Region::Unknown)
             .expect("load config should recover from duplicate keys");
         assert_eq!(config.config_schema_version, 2);
+    }
+
+    #[test]
+    fn sanitize_config_migrates_cross_fork_fields_and_isolates_invalid_values() {
+        let raw = r#"{
+            "language": "en",
+            "config_schema_version": 1,
+            "tl_auto_updater_mode": "Silent",
+            "tl_auto_updater_interval_sec": 7200,
+            "ui_translucent_windows": true,
+            "ui_accent_color": [220, 120, 80, 255],
+            "caption": {
+                "caption_enable": true,
+                "caption_log_enable": true
+            },
+            "msaa": "NonExistentVariant",
+            "race_stat_hud": true,
+            "old_config_editor": true
+        }"#;
+        let temp_dir = std::env::temp_dir().join(format!(
+            "hachimi_crossfork_test_{}",
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&temp_dir).expect("create temp dir");
+        let config_path = temp_dir.join("config.json");
+        fs::write(&config_path, raw).expect("write temp config");
+
+        Hachimi::sanitize_config(&config_path);
+        let sanitized = fs::read_to_string(&config_path).expect("read sanitized config");
+        let obj: serde_json::Value = serde_json::from_str(&sanitized).expect("parse sanitized");
+        let parsed: Config = serde_json::from_str(&sanitized).expect("deserialize Config");
+
+        assert!(parsed.bg_update_mode == super::BgUpdateMode::Silent);
+        assert_eq!(parsed.bg_update_interval_sec, 7200);
+        assert!(parsed.ui_translucency_mode == super::UiTranslucencyMode::Full);
+        assert_eq!(parsed.ui_theme_seed, egui::Color32::from_rgb(220, 120, 80));
+        assert!(parsed.caption.caption_show_log_enable);
+        assert!(!obj["caption"]
+            .as_object()
+            .unwrap()
+            .contains_key("caption_log_enable"));
+        assert!(!obj.as_object().unwrap().contains_key("race_stat_hud"));
+        assert!(!obj.as_object().unwrap().contains_key("old_config_editor"));
+        assert!(!obj
+            .as_object()
+            .unwrap()
+            .contains_key("tl_auto_updater_mode"));
+        assert!(!obj
+            .as_object()
+            .unwrap()
+            .contains_key("ui_translucent_windows"));
+        // Invalid `msaa` was reset without discarding the migrated fields above.
+        assert!(
+            parsed.msaa
+                == crate::il2cpp::hook::umamusume::GraphicSettings::MsaaQuality::default()
+        );
     }
 }
