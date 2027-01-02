@@ -86,7 +86,7 @@ extern "C" fn draw_settings_window_body(ui: *mut c_void, _userdata: *mut c_void)
                 FreeCameraMode::FirstPerson => 1,
                 FreeCameraMode::SelfieStick => 2,
             };
-            let mut search = [0i8; 64];
+            let mut search = [0 as std::ffi::c_char; 64];
             if combo(
                 ui,
                 c"freecam_mode_combo".as_ptr(),

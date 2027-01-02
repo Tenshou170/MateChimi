@@ -46,6 +46,7 @@ unsafe extern "C" fn live_camera_update_hook(this: *mut c_void) {
     orig(this);
 }
 
+#[allow(clippy::too_many_arguments)]
 unsafe fn install_one(
     api: &api::Api,
     interceptor: *const c_void,
