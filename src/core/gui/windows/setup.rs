@@ -341,6 +341,9 @@ impl AppWindow for FirstTimeSetupWindow {
                             t!("config_editor.meta_index_url"),
                             meta_index_url,
                         );
+                        if res.changed() {
+                            meta_index_url.retain(|c| !matches!(c, '\r' | '\n' | '\t' | ' '));
+                        }
                         #[cfg(target_os = "windows")]
                         if res.has_focus() {
                             ui.memory_mut(|mem| {
@@ -358,9 +361,13 @@ impl AppWindow for FirstTimeSetupWindow {
                         }
 
                         if res.lost_focus() {
-                            if meta_index_url.trim().is_empty() {
-                                *meta_index_url = hachimi::Config::default().meta_index_url;
-                            }
+                            let cleaned = tl_repo::sanitize_url(meta_index_url)
+                                .replace(' ', "");
+                            *meta_index_url = if cleaned.is_empty() {
+                                hachimi::Config::default().meta_index_url
+                            } else {
+                                cleaned
+                            };
 
                             if *meta_index_url != config.meta_index_url {
                                 config.meta_index_url = meta_index_url.clone();

@@ -273,6 +273,12 @@ impl Hachimi {
         } else {
             Config::default_ui_button_rounding()
         };
+        let sanitized_meta = tl_repo::sanitize_url(&config.meta_index_url);
+        config.meta_index_url = if sanitized_meta.is_empty() {
+            Config::default_meta_index_url()
+        } else {
+            sanitized_meta
+        };
     }
 
     fn load_config(data_dir: &Path, _region: &Region) -> Result<Config, Error> {

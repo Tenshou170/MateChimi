@@ -59,8 +59,19 @@ pub fn render(editor: &ConfigEditor, config: &mut crate::core::hachimi::Config, 
                     let res = ui.add(
                         MaterialTextField::filled(&mut config.meta_index_url).lock_focus(true),
                     );
-                    if res.lost_focus() && config.meta_index_url.trim().is_empty() {
-                        config.meta_index_url = hachimi::Config::default().meta_index_url;
+                    if res.changed() {
+                        config
+                            .meta_index_url
+                            .retain(|c| !matches!(c, '\r' | '\n' | '\t' | ' '));
+                    }
+                    if res.lost_focus() {
+                        let cleaned = crate::core::tl_repo::sanitize_url(&config.meta_index_url)
+                            .replace(' ', "");
+                        config.meta_index_url = if cleaned.is_empty() {
+                            hachimi::Config::default().meta_index_url
+                        } else {
+                            cleaned
+                        };
                     }
                     #[cfg(target_os = "windows")]
                     if res.has_focus() {

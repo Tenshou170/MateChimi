@@ -145,14 +145,39 @@ impl RepoList {
     }
 }
 
-pub fn new_meta_index_request() -> AsyncRequest<Vec<RepoInfo>> {
-    let meta_index_url = &Hachimi::instance().config.load().meta_index_url;
+/// Strips control whitespace (`\r`, `\n`, `\t`) and trims outer spaces from a
+/// user-entered URL so pasted/IME newlines cannot corrupt `config.json` or
+/// panic `http::Request::builder`.
+pub fn sanitize_url(raw: &str) -> String {
+    raw.chars()
+        .filter(|c| !matches!(c, '\r' | '\n' | '\t'))
+        .collect::<String>()
+        .trim()
+        .to_string()
+}
 
-    let req = ureq::http::Request::builder()
-        .uri(meta_index_url)
+pub fn new_meta_index_request() -> AsyncRequest<Vec<RepoInfo>> {
+    let raw_url = Hachimi::instance().config.load().meta_index_url.clone();
+    let meta_index_url = sanitize_url(&raw_url);
+    if meta_index_url.is_empty() || meta_index_url.chars().any(char::is_whitespace) {
+        return AsyncRequest::with_error(super::Error::RuntimeError(format!(
+            "Invalid meta index URL: {:?}",
+            raw_url
+        )));
+    }
+
+    let req = match ureq::http::Request::builder()
+        .uri(&meta_index_url)
         .method("GET")
         .body(ureq::Body::builder().reader(std::io::empty()))
-        .expect("Failed to build meta index request");
+    {
+        Ok(req) => req,
+        Err(e) => {
+            return AsyncRequest::with_error(super::Error::RuntimeError(format!(
+                "Invalid meta index URL ({meta_index_url}): {e}"
+            )));
+        }
+    };
 
     AsyncRequest::with_json_response(req)
 }

@@ -56,10 +56,21 @@ impl<T: Send + Sync + 'static> AsyncRequest<T> {
         }
     }
 
+    pub fn with_error(err: Error) -> Self {
+        AsyncRequest {
+            request: Mutex::new(None),
+            map_fn: |_| unreachable!("with_error request is never executed"),
+            running: AtomicBool::new(false),
+            result: ArcSwap::new(Arc::new(Some(Err(err)))),
+        }
+    }
+
     pub fn call(self: Arc<Self>) {
+        let Some(req) = self.request.lock().unwrap().take() else {
+            return;
+        };
         self.result.store(Arc::new(None));
         self.running.store(true, atomic::Ordering::Release);
-        let req = self.request.lock().unwrap().take().expect("Request run twice");
         std::thread::spawn(move || {
             let agent = ureq::Agent::new_with_config(ureq_config());
 
