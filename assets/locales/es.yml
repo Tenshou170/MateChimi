@@ -72,6 +72,7 @@ menu:
   check_for_updates: "\ue923 Buscar actualizaciones"
   fps_text: "FPS: %{fps}"
   close_menu: "\ue5cd Cerrar menú"
+  close_menu_label: "Cerrar menú"
   stats_heading: "\ue473 Estadísticas"
   localize_dict_entries: "Entradas en localize_dict: %{count}"
   hashed_dict_entries: "Entradas en hashed_dict: %{count}"
@@ -140,14 +141,7 @@ notification:
 first_time_setup: 
   title: "Instalación Inicial"
   welcome_heading: "Bienvenido/a"
-  welcome_content: >-
-    ¡Has instalado Hachimi correctamente! Esta ventana te guiará por el proceso de
-    instalación inicial. Si no te interesa usar las funciones de traducción, omite
-    el proceso con solo cerrar este diálogo.
-    DISCLAIMER: Hachimi es un proyecto impulsado por la comunidad. Las traducciones han sido realizadas por varios
-    miembros de la comunidad. Ten en cuenta que este proyecto no está desarrollado ni respaldado por Cygames, Inc.
-    Asimismo, su uso infringe los términos de servicio del propio juego. De continuar, estarás aceptando
-    los riesgos que esto conlleva.
+  welcome_content: "¡Has instalado MateChimi correctamente! Esta ventana te guiará por el proceso de instalación inicial. Si no te interesa usar las funciones de traducción, omite el proceso con solo cerrar este diálogo.\n\nAVISO: MateChimi es una variante comunitaria con temática Material Design 3 de Hachimi-Edge, sucesor del proyecto original Hachimi. Todas las traducciones son proporcionadas de forma independiente por colaboradores de la comunidad. Este software no está desarrollado ni afiliado ni respaldado por Cygames, Inc., y su uso infringe los Términos de Servicio del juego. Al continuar, reconoces y aceptas que utilizas este software bajo tu entera responsabilidad."
 
 
   translation_repo_heading: "Repositorio de traducción"
@@ -184,6 +178,7 @@ tl_updater:
 
 config_editor: 
   title: "Editor de Configuración"
+  clear_search: "Limpiar búsqueda"
   general_tab: "\ue8b9 General"
   graphics_tab: "\ueb97 Gráficos"
   gameplay_tab: "\ue30f Jugabilidad"
@@ -197,7 +192,7 @@ config_editor:
   language: "Idioma"
   disable_overlay: "Desactivar overlay (GUI)"
   disable_overlay_warning: >-
-    Esta opción desactivará el overlay de Hachimi una vez reinicies el juego.
+    Esta opción desactivará el overlay de MateChimi una vez reinicies el juego.
     Esto se traduce en que NO podrás acceder al Editor de Configuración tras ello.
     Si no es un cambio intencional, cierra este diálogo y DESACTIVA esta opción.
   gui_scale: "Escala del overlay"
@@ -219,6 +214,7 @@ config_editor:
   msaa: "Antialiasing por hardware (MSAA)"
   smaa: "Antialiasing de posprocesado"
   smaa_temporal: "Estabilización temporal"
+  custom_bloom: "Bloom mejorado"
   final_post_preset: "Pasada final mejorada"
   final_post_preset_tip: "Combina nitidez, reducción de bandas y ajuste de color en una sola pasada ligera, con un impacto mínimo en los FPS.\n• Más nitidez: Aumenta la nitidez y conserva los colores originales del juego.\n• Colores mejorados: Realza la viveza de los colores y aumenta ligeramente la nitidez.\n• Personalizado: Ajusta cada control manualmente."
   final_post_preset_game: "Más nitidez"
@@ -430,12 +426,27 @@ theme_editor:
   scheme_mode: "Esquema de Colores"
   auto: "Automático (desde semilla)"
   manual: "Manual"
+  palette_style: "Estilo de paleta"
+  variant_tonal_spot: "Tonal"
+  variant_neutral: "Neutral"
+  variant_vibrant: "Vibrante"
+  variant_expressive: "Expresivo"
+  variant_rainbow: "Arcoíris"
+  variant_fruit_salad: "Ensalada de frutas"
+  variant_fidelity: "Fidelidad"
+  variant_content: "Contenido"
+  variant_monochrome: "Monocromático"
   manual_colors: "Anulaciones de Color"
   primary: "Primario"
+  secondary: "Secundario"
+  tertiary: "Terciario"
   surface: "Superficie"
   on_surface: "En Superficie"
   transparency: "Transparência de Fondo"
   corner_radius: "Radio de Esquina"
+  window_corner_radius: "Radio de esquina de ventana"
+  card_corner_radius: "Radio de esquina de tarjeta"
+  button_corner_radius: "Radio de esquina de botones"
   translucency_method: "Método de translucidez"
   translucency_none: "Ninguno"
   translucency_overlay: "Tarjetas flotantes"
@@ -451,7 +462,7 @@ tl_update_dialog:
 update_prompt_dialog: 
   title: "Nueva actualización disponible"
   content: |
-    Una nueva actualización de Hachimi está disponible (%{version}).
+    Una nueva actualización de MateChimi está disponible (%{version}).
     ¿Quieres instalarla ahora? El juego será reiniciado para así poder
     aplicar la actualización.
   android_content: |
@@ -466,7 +477,7 @@ updating_dialog:
 
 steam_overlay_conflict_dialog: 
   title: "Aviso"
-  content: "Las compras podrían dejar de funcionar si el overlay de Hachimi está activo. Si ya ves el overlay para realizar compras en Steam, ignora este mensaje y pulsa No. Si no ves nada, pulsa Sí para desactivar temporalmente el overlay de Hachimi. Esto cerrará el juego y, al iniciarlo nuevamente, el overlay de Hachimi estará desactivado para que puedas realizar compras. Después de realizarlas, podrás volver a usar el overlay de Hachimi tras reiniciar el juego."
+  content: "Las compras podrían dejar de funcionar si el overlay de MateChimi está activo. Si ya ves el overlay para realizar compras en Steam, ignora este mensaje y pulsa No. Si no ves nada, pulsa Sí para desactivar temporalmente el overlay de MateChimi. Esto cerrará el juego y, al iniciarlo nuevamente, el overlay de MateChimi estará desactivado para que puedas realizar compras. Después de realizarlas, podrás volver a usar el overlay de MateChimi tras reiniciar el juego."
 key_names: 
   left: "Flecha Izq."
   right: "Flecha Der."

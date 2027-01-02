@@ -72,6 +72,7 @@ menu:
   check_for_updates: "\ue923 Buscar atualizações"
   fps_text: "FPS: %{fps}"
   close_menu: "\ue5cd Fechar menu"
+  close_menu_label: "Fechar menu"
   stats_heading: "\ue473 Estatísticas"
   localize_dict_entries: "Entradas do localize_dict: %{count}"
   hashed_dict_entries: "Entradas do hashed_dict: %{count}"
@@ -140,12 +141,7 @@ notification:
 first_time_setup: 
   title: "Configuração inicial"
   welcome_heading: "Bem-vindo"
-  welcome_content: >-
-    O Hachimi foi instalado! Esta tela irá guiá-lo através do processo inicial de instalação.
-    Se não estiver interessado em utilizar as funcionalidades de tradução, pode ignorá-las fechando esta janela.
-    AVISO: O Hachimi é um projeto desenvolvido pela comunidade. Todas as traduções foram feitas por vários contribuintes.
-    Este projeto não é desenvolvido e nem apoiado pela Cygames, Inc., e viola os termos de serviço do jogo. Ao continuar,
-    você está aceitando os riscos envolvidos.
+  welcome_content: "O MateChimi foi instalado! Esta tela irá guiá-lo através do processo inicial de instalação. Se não estiver interessado em utilizar as funcionalidades de tradução, pode ignorá-las fechando esta janela.\n\nAVISO: MateChimi é uma variante comunitária com tema Material Design 3 do Hachimi-Edge, sucessor do projeto original Hachimi. Todas as traduções são fornecidas de forma independente por contribuidores da comunidade. Este software não é desenvolvido, afiliado ou endossado pela Cygames, Inc., e seu uso viola os Termos de Serviço do jogo. Ao continuar, você reconhece e aceita que utiliza este software inteiramente por sua conta e risco."
 
 
   translation_repo_heading: "Repositório de tradução"
@@ -182,6 +178,7 @@ tl_updater:
 
 config_editor: 
   title: "Editor de configurações"
+  clear_search: "Limpar pesquisa"
   general_tab: "\ue8b9 Geral"
   graphics_tab: "\ueb97 Gráficos"
   gameplay_tab: "\ue30f Jogabilidade"
@@ -195,7 +192,7 @@ config_editor:
   language: "Idioma"
   disable_overlay: "Desabilitar sobreposição (GUI)"
   disable_overlay_warning: >-
-    Esta opção irá desabilitar a sobreposição do Hachimi após você reiniciar o jogo,
+    Esta opção irá desabilitar a sobreposição do MateChimi após você reiniciar o jogo,
     isso significa que você NÃO poderá acessar o editor de configurações após ativá-la.
     Se não deseja isso, clique em OK e DESABILITE esta opção.
   gui_scale: "Escala da sobreposição"
@@ -217,6 +214,7 @@ config_editor:
   msaa: "Antisserrilhamento por hardware (MSAA)"
   smaa: "Antisserrilhamento pós-processamento"
   smaa_temporal: "Estabilização temporal"
+  custom_bloom: "Bloom aprimorado"
   final_post_preset: "Pós-processamento final aprimorado"
   final_post_preset_tip: "Combina nitidez, redução de faixas de cor e ajuste de cores em uma única etapa leve, com impacto quase nulo no FPS.\n• Mais nitidez: Aumenta a nitidez mantendo as cores originais do jogo.\n• Cores aprimoradas: Deixa as cores mais vivas e aumenta um pouco a nitidez.\n• Personalizado: Ajuste cada controle manualmente."
   final_post_preset_game: "Mais nitidez"
@@ -435,12 +433,27 @@ theme_editor:
   scheme_mode: "Esquema de Cores"
   auto: "Automático (da semente)"
   manual: "Manual"
+  palette_style: "Estilo da paleta"
+  variant_tonal_spot: "Tonal"
+  variant_neutral: "Neutro"
+  variant_vibrant: "Vibrante"
+  variant_expressive: "Expressivo"
+  variant_rainbow: "Arco-íris"
+  variant_fruit_salad: "Salada de frutas"
+  variant_fidelity: "Fidelidade"
+  variant_content: "Conteúdo"
+  variant_monochrome: "Monocromático"
   manual_colors: "Substituições de Cor"
   primary: "Primária"
+  secondary: "Secundário"
+  tertiary: "Terciário"
   surface: "Superfície"
   on_surface: "Sobre Superfície"
   transparency: "Transparência do Fundo"
   corner_radius: "Raio do Canto"
+  window_corner_radius: "Raio dos cantos das janelas"
+  card_corner_radius: "Raio dos cantos dos cartões"
+  button_corner_radius: "Raio dos cantos dos botões"
   translucency_method: "Método de translucência"
   translucency_none: "Nenhum"
   translucency_overlay: "Cards flutuantes"
@@ -456,7 +469,7 @@ tl_update_dialog:
 update_prompt_dialog: 
   title: "Uma nova atualização está disponível"
   content: |
-    Uma nova atualização do Hachimi está disponível (%{version}). Deseja instalá-la?
+    Uma nova atualização do MateChimi está disponível (%{version}). Deseja instalá-la?
     O jogo será reiniciado para aplicar a atualização.
   android_content: |
     Uma nova atualização do MateChimi está disponível (%{version}). Deseja instalá-la?
@@ -470,7 +483,7 @@ updating_dialog:
 
 steam_overlay_conflict_dialog: 
   title: "Aviso"
-  content: "Compras podem não funcionar com a sobreposição do Hachimi habilitada. Se a sobreposição da Steam estiver aparecendo por cima desta tela, ignore esta mensagem e pressione Não. Se nada tiver acontecido, pressione Sim para desabilitar a sobreposição do Hachimi temporariamente. O jogo será fechado e, ao abri-lo novamente, a sobreposição do Hachimi estará desabilitada e você conseguirá realizar sua compra normalmente. Após isso, basta reiniciar seu jogo para habilitar a sobreposição do Hachimi novamente."
+  content: "Compras podem não funcionar com a sobreposição do MateChimi habilitada. Se a sobreposição da Steam estiver aparecendo por cima desta tela, ignore esta mensagem e pressione Não. Se nada tiver acontecido, pressione Sim para desabilitar a sobreposição do MateChimi temporariamente. O jogo será fechado e, ao abri-lo novamente, a sobreposição do MateChimi estará desabilitada e você conseguirá realizar sua compra normalmente. Após isso, basta reiniciar seu jogo para habilitar a sobreposição do MateChimi novamente."
 key_names: 
   left: "Seta esquerda"
   right: "Seta direita"

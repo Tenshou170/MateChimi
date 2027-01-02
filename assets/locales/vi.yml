@@ -72,6 +72,7 @@ menu:
   check_for_updates: "\ue923 Kiểm tra cập nhật"
   fps_text: "FPS: %{fps}"
   close_menu: "\ue5cd Đóng menu"
+  close_menu_label: "Đóng menu"
   stats_heading: "\ue473 Thống kê"
   localize_dict_entries: "Số mục localize_dict: %{count}"
   hashed_dict_entries: "Số mục hashed_dict: %{count}"
@@ -140,9 +141,7 @@ notification:
 first_time_setup: 
   title: "Thiết lập lần đầu"
   welcome_heading: "Chào mừng"
-  welcome_content: >-
-    Hachimi đã được cài đặt! Phần này sẽ hướng dẫn bạn qua quá trình cài đặt ban đầu.
-    Nếu bạn không quan tâm đến các tính năng dịch, bạn có thể bỏ qua bằng cách đóng hộp thoại này.
+  welcome_content: "MateChimi đã được cài đặt! Phần này sẽ hướng dẫn bạn qua quá trình cài đặt ban đầu. Nếu bạn không quan tâm đến các tính năng dịch, bạn có thể bỏ qua bằng cách đóng hộp thoại này.\n\nLƯU Ý: MateChimi là phiên bản do cộng đồng phát triển mang giao diện Material Design 3 của Hachimi-Edge, dự án kế thừa từ dự án Hachimi gốc. Tất cả bản dịch được cung cấp độc lập bởi các thành viên đóng góp trong cộng đồng. Phần mềm này không được phát triển, liên kết hay chứng thực bởi Cygames, Inc., và việc sử dụng vi phạm Điều khoản dịch vụ của trò chơi. Khi tiếp tục, bạn xác nhận và chấp nhận tự chịu hoàn toàn mọi rủi ro khi sử dụng."
 
 
   translation_repo_heading: "Bản dịch"
@@ -178,6 +177,7 @@ tl_updater:
 
 config_editor: 
   title: "Chỉnh sửa cài đặt"
+  clear_search: "Xóa tìm kiếm"
   general_tab: "\ue8b9 Chung"
   graphics_tab: "\ueb97 Đồ họa"
   gameplay_tab: "\ue30f Gameplay"
@@ -191,7 +191,7 @@ config_editor:
   language: "Ngôn ngữ"
   disable_overlay: "Tắt overlay (GUI)"
   disable_overlay_warning: >-
-    Tùy chọn này sẽ tắt GUI của Hachimi sau khi bạn khởi động lại game,
+    Tùy chọn này sẽ tắt GUI của MateChimi sau khi bạn khởi động lại game,
     nghĩa là bạn sẽ KHÔNG thể truy cập trình chỉnh sửa cài đặt nữa.
     Nếu như bạn không có ý định này, hãy đóng hộp thoại và TẮT tùy chọn.
   gui_scale: "Tỷ lệ lớp phủ"
@@ -213,6 +213,7 @@ config_editor:
   msaa: "Khử răng cưa bằng phần cứng (MSAA)"
   smaa: "Khử răng cưa hậu kỳ"
   smaa_temporal: "Ổn định theo thời gian"
+  custom_bloom: "Bloom cải tiến"
   final_post_preset: "Hậu kỳ cuối nâng cao"
   final_post_preset_tip: "Kết hợp làm sắc nét, khử dải màu và tinh chỉnh màu sắc trong một lượt xử lý nhẹ, gần như không ảnh hưởng đến FPS.\n• Tăng độ sắc nét: Làm ảnh sắc nét hơn nhưng vẫn giữ màu gốc của game.\n• Tăng cường màu sắc: Làm màu sống động hơn và tăng nhẹ độ sắc nét.\n• Tùy chỉnh: Tự điều chỉnh từng thanh trượt."
   final_post_preset_game: "Tăng độ sắc nét"
@@ -430,12 +431,27 @@ theme_editor:
   scheme_mode: "Phối màu"
   auto: "Tự động (từ hạt giống)"
   manual: "Thủ công"
+  palette_style: "Kiểu bảng màu"
+  variant_tonal_spot: "Điểm sắc độ"
+  variant_neutral: "Trung tính"
+  variant_vibrant: "Rực rỡ"
+  variant_expressive: "Biểu cảm"
+  variant_rainbow: "Cầu vồng"
+  variant_fruit_salad: "Salad trái cây"
+  variant_fidelity: "Trung thực"
+  variant_content: "Nội dung"
+  variant_monochrome: "Đơn sắc"
   manual_colors: "Ghi đè màu"
   primary: "Màu chính"
+  secondary: "Màu phụ"
+  tertiary: "Màu thứ ba"
   surface: "Bề mặt"
   on_surface: "Trên bề mặt"
   transparency: "Độ trong suốt nền"
   corner_radius: "Bán kính bo góc"
+  window_corner_radius: "Bán kính góc cửa sổ"
+  card_corner_radius: "Bán kính góc thẻ"
+  button_corner_radius: "Bán kính góc nút"
   translucency_method: "Phương thức trong suốt"
   translucency_none: "Không"
   translucency_overlay: "Thẻ nổi"
@@ -451,7 +467,7 @@ tl_update_dialog:
 update_prompt_dialog: 
   title: "Bản cập nhật mới"
   content: |
-    Đã có phiên bản Hachimi mới (%{version}). Bạn có muốn cài đặt không?
+    Đã có phiên bản MateChimi mới (%{version}). Bạn có muốn cài đặt không?
     Game sẽ được khởi động lại để áp dụng bản cập nhật.
   android_content: |
     Đã có bản cập nhật MateChimi mới (%{version}). Bạn có muốn cài đặt không?
@@ -466,9 +482,9 @@ updating_dialog:
 steam_overlay_conflict_dialog: 
   title: "Thông báo"
   content: >-
-    Các giao dịch mua có thể không hoạt động khi overlay Hachimi được bật. Nếu overlay Steam đã hiện lên
+    Các giao dịch mua có thể không hoạt động khi overlay MateChimi được bật. Nếu overlay Steam đã hiện lên
     để bạn thực hiện giao dịch, hãy bỏ qua thông báo này và nhấn Không. Nếu không hoạt động, nhấn Có
-    để tạm thời tắt overlay Hachimi. Game sẽ đóng lại, và lần khởi động tiếp theo overlay Hachimi sẽ bị
+    để tạm thời tắt overlay MateChimi. Game sẽ đóng lại, và lần khởi động tiếp theo overlay MateChimi sẽ bị
     tắt để bạn có thể thực hiện giao dịch. Sau đó, bạn có thể khởi động lại game để bật lại overlay.
 key_names: 
   left: "Mũi tên trái"

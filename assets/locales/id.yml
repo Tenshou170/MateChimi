@@ -72,6 +72,7 @@ menu:
   check_for_updates: "\ue923 Cek pembaruan"
   fps_text: "FPS: %{fps}"
   close_menu: "\ue5cd Tutup menu"
+  close_menu_label: "Tutup menu"
   stats_heading: "\ue473 Status"
   localize_dict_entries: "entri localize_dict: %{count}"
   hashed_dict_entries: "entri hashed_dict: %{count}"
@@ -140,13 +141,7 @@ notification:
 first_time_setup: 
   title: "Setup Pertama Kali"
   welcome_heading: "Selamat Datang"
-  welcome_content: >-
-    Hachimi telah terpasang! Ini adalah proses pengaturan awal.
-    Jika kamu tidak tertarik pada fitur translasi, kamu bisa melewatinya dengan menutup dialog ini.
-    SANGGAHAN (DISCLAIMER):
-    Hachimi adalah proyek komunitas. Translasi yang tersedia adalah hasil kontribusi dari beragam komunitas.
-    Proyek ini tidak dibuat/didukung oleh Cygames, Inc., dan berpotensi melanggar S&K game ini. Kamu dianggap
-    bersedia menerima segala risiko yang ada apabila melanjutkan.
+  welcome_content: "MateChimi telah terpasang! Ini adalah proses pengaturan awal. Jika kamu tidak tertarik pada fitur translasi, kamu bisa melewatinya dengan menutup dialog ini.\n\nSANGGAHAN (DISCLAIMER): MateChimi merupakan varian berbasis komunitas bertema Material Design 3 dari Hachimi-Edge, penerus proyek asli Hachimi. Seluruh terjemahan disediakan secara independen oleh para kontributor komunitas. Perangkat lunak ini tidak dikembangkan, berafiliasi, maupun didukung oleh Cygames, Inc., dan penggunaannya melanggar Ketentuan Layanan game. Dengan melanjutkan, Anda menyatakan memahami dan menerima bahwa Anda menggunakan perangkat lunak ini sepenuhnya atas risiko Anda sendiri."
 
 
   translation_repo_heading: "Repositori Translasi"
@@ -182,6 +177,7 @@ tl_updater:
 
 config_editor: 
   title: "Editor Konfigurasi"
+  clear_search: "Hapus pencarian"
   general_tab: "\ue8b9 Umum"
   graphics_tab: "\ueb97 Grafis"
   gameplay_tab: "\ue30f Gameplay"
@@ -195,7 +191,7 @@ config_editor:
   language: "Bahasa"
   disable_overlay: "Matikan overlay (GUI)"
   disable_overlay_warning: >-
-    Opsi ini akan mematikan overlay (GUI) Hachimi.
+    Opsi ini akan mematikan overlay (GUI) MateChimi.
     Kamu tidak bisa mengakses editor konfigurasi setelah kamu memulai ulang game.
     Jika tidak disengaja dinyalakan, mohon tutup dialog ini dan matikan opsinya!
   gui_scale: "Ukuran overlay"
@@ -217,6 +213,7 @@ config_editor:
   msaa: "Anti-aliasing perangkat keras (MSAA)"
   smaa: "Anti-aliasing pascapemrosesan"
   smaa_temporal: "Stabilisasi temporal"
+  custom_bloom: "Bloom yang Ditingkatkan"
   final_post_preset: "Pemrosesan Akhir yang Ditingkatkan"
   final_post_preset_tip: "Menggabungkan penajaman, pengurangan color banding, dan penyesuaian warna dalam satu pass ringan dengan dampak FPS yang nyaris tidak terasa.\n• Lebih Tajam: Menajamkan gambar sambil mempertahankan warna asli game.\n• Warna Ditingkatkan: Membuat warna lebih hidup dan sedikit menambah ketajaman.\n• Kustom: Atur setiap slider secara manual."
   final_post_preset_game: "Lebih Tajam"
@@ -428,12 +425,27 @@ theme_editor:
   scheme_mode: "Skema Warna"
   auto: "Otomatis (dari benih)"
   manual: "Manual"
+  palette_style: "Gaya Palet"
+  variant_tonal_spot: "Tonal Spot"
+  variant_neutral: "Netral"
+  variant_vibrant: "Cerah"
+  variant_expressive: "Ekspresif"
+  variant_rainbow: "Pelangi"
+  variant_fruit_salad: "Salad Buah"
+  variant_fidelity: "Fidelitas"
+  variant_content: "Konten"
+  variant_monochrome: "Monokrom"
   manual_colors: "Pengambilalihan Warna"
   primary: "Primer"
+  secondary: "Sekunder"
+  tertiary: "Tersier"
   surface: "Permukaan"
   on_surface: "Di Atas Permukaan"
   transparency: "Transparansi Latar Belakang"
   corner_radius: "Radius Sudut"
+  window_corner_radius: "Radius sudut jendela"
+  card_corner_radius: "Radius sudut kartu"
+  button_corner_radius: "Radius sudut tombol"
   translucency_method: "Metode Transparansi"
   translucency_none: "Tidak Ada"
   translucency_overlay: "Kartu Mengambang"
@@ -449,7 +461,7 @@ tl_update_dialog:
 update_prompt_dialog: 
   title: "Pembaruan tersedia!"
   content: |
-    A new Hachimi update is available (%{version}). Do you want to install it?
+    A new MateChimi update is available (%{version}). Do you want to install it?
     The game will be restarted in order to apply the update.
   android_content: |
     Update MateChimi baru tersedia (%{version}). Apakah Anda ingin menginstalnya?
@@ -463,7 +475,7 @@ updating_dialog:
 
 steam_overlay_conflict_dialog: 
   title: "Peringatan"
-  content: "Pembelian mungkin tidak bekerja saat overlay Hachimi menyala. Jika overlay Steam muncul saat melakukan  transaksi, abaikan pesan ini dan klik tombol Tidak. Jika tidak berfungsi, klik tombol Ya untuk  mematikan sementara overlay Hachimi. Game akan dimulai ulang, kemudian overlay Hachimi akan dimatikan dan kamu bisa melakukan pembelian lagi, setelah itu mulai ulang game lagi untuk menyalakan kembali overlay Hachimi."
+  content: "Pembelian mungkin tidak bekerja saat overlay MateChimi menyala. Jika overlay Steam muncul saat melakukan  transaksi, abaikan pesan ini dan klik tombol Tidak. Jika tidak berfungsi, klik tombol Ya untuk  mematikan sementara overlay MateChimi. Game akan dimulai ulang, kemudian overlay MateChimi akan dimatikan dan kamu bisa melakukan pembelian lagi, setelah itu mulai ulang game lagi untuk menyalakan kembali overlay MateChimi."
 key_names: 
   left: "Panah Kiri"
   right: "Panah Kanan"

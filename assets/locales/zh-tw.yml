@@ -72,6 +72,7 @@ menu:
   check_for_updates: "\ue923 檢查更新"
   fps_text: "FPS: %{fps}"
   close_menu: "\ue5cd 關閉選單"
+  close_menu_label: "關閉選單"
   stats_heading: "\ue473 統計數據"
   localize_dict_entries: "localize_dict 載入數量: %{count}"
   hashed_dict_entries: "hashed_dict 載入數量: %{count}"
@@ -140,12 +141,7 @@ notification:
 first_time_setup: 
   title: "設定精靈"
   welcome_heading: "歡迎"
-  welcome_content: >-
-    Hachimi 已安裝成功！此設定精靈將引導您完成初始設定。
-    如果您不需要使用翻譯功能，可以直接關閉此視窗跳過設定。
-    免責聲明：Hachimi 是一個社群驅動的專案。所有翻譯均由不同的社群貢獻者製作。
-    本專案並非由 Cygames, Inc. 開發或認可，且違反了遊戲的服務條款。繼續使用即表示
-    您接受自行承擔使用風險。
+  welcome_content: "MateChimi 已安裝成功！此設定精靈將引導您完成初始設定。如果您不需要使用翻譯功能，可以直接關閉此視窗跳過設定。\n\n免責聲明：MateChimi 是基於 Hachimi-Edge（原 Hachimi 專案的繼任者）的社群驅動 Material Design 3 主題版本。所有翻譯均由社群貢獻者獨立提供。本軟體並非由 Cygames, Inc. 開發、關聯或認可，其使用違反遊戲的服務條款。繼續操作即表示您確認並同意完全自行承擔使用本軟體所帶來的風險。"
 
 
   translation_repo_heading: "翻譯資料庫"
@@ -182,6 +178,7 @@ tl_updater:
 
 config_editor: 
   title: "設定編輯器"
+  clear_search: "清除搜尋"
   general_tab: "\ue8b9 一般"
   graphics_tab: "\ueb97 圖像"
   gameplay_tab: "\ue30f 遊戲玩法"
@@ -195,7 +192,7 @@ config_editor:
   language: "語言"
   disable_overlay: "停用覆蓋層 (GUI)"
   disable_overlay_warning: >-
-    此選項會在您重新啟動遊戲後停用 Hachimi 覆蓋層，
+    此選項會在您重新啟動遊戲後停用 MateChimi 覆蓋層，
     這意味著您將無法再開啟設定編輯器。
     如果是不小心誤觸此選項，請關閉此對話框並停用該選項。
   gui_scale: "覆蓋層縮放"
@@ -217,6 +214,7 @@ config_editor:
   msaa: "硬體抗鋸齒 (MSAA)"
   smaa: "後處理抗鋸齒"
   smaa_temporal: "時間穩定"
+  custom_bloom: "增強泛光 (Bloom)"
   final_post_preset: "強化最終後處理"
   final_post_preset_tip: "以輕量的單次處理完成銳化、去色帶與色彩調整，幾乎不影響 FPS。\n• 提高銳利度：保留遊戲原有色彩，同時提升銳利度。\n• 強化色彩：提升色彩鮮明度，並稍微增加銳利度。\n• 自訂：手動調整每個滑桿。"
   final_post_preset_game: "提高銳利度"
@@ -433,6 +431,16 @@ theme_editor:
   scheme_mode: "配色方案"
   auto: "自動（基於種子色）"
   manual: "手動"
+  palette_style: "調色盤樣式"
+  variant_tonal_spot: "色調點"
+  variant_neutral: "中性"
+  variant_vibrant: "鮮豔"
+  variant_expressive: "表現力"
+  variant_rainbow: "彩虹"
+  variant_fruit_salad: "水果沙拉"
+  variant_fidelity: "保真"
+  variant_content: "內容"
+  variant_monochrome: "單色"
   manual_colors: "顏色覆寫"
   primary: "主色"
   secondary: "次要色"
@@ -441,10 +449,9 @@ theme_editor:
   on_surface: "表面文字色"
   transparency: "背景透明度"
   corner_radius: "圓角半徑"
-  rounding_mode: "圓角生效範圍"
-  rounding_all: "全部（視窗、卡片與按鈕）"
-  rounding_cards: "視窗與卡片"
-  rounding_windows: "僅視窗"
+  window_corner_radius: "視窗圓角半徑"
+  card_corner_radius: "卡片圓角半徑"
+  button_corner_radius: "按鈕圓角半徑"
   translucency_method: "半透明方式"
   translucency_none: "關閉"
   translucency_overlay: "浮動卡片"
@@ -460,11 +467,11 @@ tl_update_dialog:
 update_prompt_dialog: 
   title: "有新版本可用"
   content: |
-    目前有可用的 Hachimi 更新 (%{version})，是否要安裝？
+    目前有可用的 MateChimi 更新 (%{version})，是否要安裝？
     遊戲將重新啟動以套用更新內容。
   android_content: |
     偵測到 MateChimi 的新版本 (%{version})。是否更新？
-    點擊「是」將跳轉至 HachiDroid，在其中重新為當前遊戲補丁以更新 Hachimi。
+    點擊「是」將跳轉至 HachiDroid，在其中重新為當前遊戲補丁以更新 MateChimi。
     (無需重新下載完整遊戲檔案或 APK，重新為當前遊戲版本的 APK 補丁並安裝即可，HachiDroid 將自動下載最新版本的 MateChimi。)
 
 
@@ -475,11 +482,11 @@ updating_dialog:
 steam_overlay_conflict_dialog: 
   title: "注意"
   content: >-
-    啟用 Hachimi GUI 時，遊戲內購功能可能無法正常運作。
+    啟用 MateChimi GUI 時，遊戲內購功能可能無法正常運作。
     如果 Steam 覆蓋層已正常顯示且您可以進行購買，請忽略此訊息並按「否」。
-    如果無法進行購買，請按「是」以暫時停用 Hachimi GUI 並關閉遊戲。
-    下次啟動遊戲時，Hachimi GUI 將被停用，此時您可以正常進行購買。
-    購買完成後，請重新啟動遊戲以重新啟用 Hachimi GUI。
+    如果無法進行購買，請按「是」以暫時停用 MateChimi GUI 並關閉遊戲。
+    下次啟動遊戲時，MateChimi GUI 將被停用，此時您可以正常進行購買。
+    購買完成後，請重新啟動遊戲以重新啟用 MateChimi GUI。
 
 key_names: 
   left: "左方向鍵"

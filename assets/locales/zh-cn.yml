@@ -72,6 +72,7 @@ menu:
   check_for_updates: "\ue923 检查更新"
   fps_text: "帧率: %{fps}"
   close_menu: "\ue5cd 关闭菜单"
+  close_menu_label: "关闭菜单"
   stats_heading: "\ue473 统计数据"
   localize_dict_entries: "localize_dict 条目: %{count}"
   hashed_dict_entries: "hashed_dict 条目: %{count}"
@@ -140,12 +141,7 @@ notification:
 first_time_setup: 
   title: "初始化设置"
   welcome_heading: "欢迎"
-  welcome_content: >-
-    Hachimi 已安装成功！本向导将引导您完成初始设置。
-    如果您不需要使用翻译功能，可以直接关闭此窗口跳过设置。
-    免责声明：Hachimi 是一个社区驱动的项目。所有翻译均由不同的社区贡献者制作。
-    该项目并非由 Cygames, Inc. 开发或认可，且违反了游戏的服务条款。继续使用即表示
-    您接受自行承担使用风险。
+  welcome_content: "MateChimi 已安装成功！本向导将引导您完成初始设置。如果您不需要使用翻译功能，可以直接关闭此窗口跳过设置。\n\n免责声明：MateChimi 是基于 Hachimi-Edge（原 Hachimi 项目的继任者）的社区驱动 Material Design 3 主题版本。所有翻译均由社区贡献者独立提供。本软件并非由 Cygames, Inc. 开发、关联或认可，其使用违反游戏的服务条款。继续操作即表示您确认并同意完全自行承担使用本软件所带来的风险。"
 
 
   translation_repo_heading: "翻译仓库"
@@ -182,6 +178,7 @@ tl_updater:
 
 config_editor: 
   title: "配置编辑器"
+  clear_search: "清除搜索"
   general_tab: "\ue8b9 常规"
   graphics_tab: "\ueb97 图形"
   gameplay_tab: "\ue30f 游戏玩法"
@@ -217,6 +214,7 @@ config_editor:
   msaa: "硬件抗锯齿 (MSAA)"
   smaa: "后处理抗锯齿"
   smaa_temporal: "时间稳定"
+  custom_bloom: "增强泛光 (Bloom)"
   final_post_preset: "增强最终后处理"
   final_post_preset_tip: "通过轻量的一次处理完成锐化、去色带和色彩调整，几乎不影响 FPS。\n• 提高锐度：在保留游戏原有色彩的同时增强锐度。\n• 增强色彩：提升色彩鲜艳度，并略微增强锐度。\n• 自定义：手动调整每个滑块。"
   final_post_preset_game: "提高锐度"
@@ -433,6 +431,16 @@ theme_editor:
   scheme_mode: "配色方案"
   auto: "自动（基于种子色）"
   manual: "手动"
+  palette_style: "调色板样式"
+  variant_tonal_spot: "色调点"
+  variant_neutral: "中性"
+  variant_vibrant: "鲜艳"
+  variant_expressive: "表现力"
+  variant_rainbow: "彩虹"
+  variant_fruit_salad: "水果沙拉"
+  variant_fidelity: "保真"
+  variant_content: "内容"
+  variant_monochrome: "单色"
   manual_colors: "颜色覆写"
   primary: "主色"
   secondary: "次要色"
@@ -441,10 +449,9 @@ theme_editor:
   on_surface: "表面文字色"
   transparency: "背景透明度"
   corner_radius: "圆角半径"
-  rounding_mode: "圆角生效范围"
-  rounding_all: "全部（窗口、卡片与按钮）"
-  rounding_cards: "窗口与卡片"
-  rounding_windows: "仅窗口"
+  window_corner_radius: "窗口圆角半径"
+  card_corner_radius: "卡片圆角半径"
+  button_corner_radius: "按钮圆角半径"
   translucency_method: "半透明方式"
   translucency_none: "关闭"
   translucency_overlay: "浮动卡片"
@@ -460,7 +467,7 @@ tl_update_dialog:
 update_prompt_dialog: 
   title: "新版本可用"
   content: |
-    发现新的 Hachimi 更新 (%{version})，是否立即安装？
+    发现新的 MateChimi 更新 (%{version})，是否立即安装？
     安装完成后游戏将自动重启。
   android_content: |
     检测到 MateChimi 的新版本 (%{version})。
@@ -475,11 +482,11 @@ updating_dialog:
 steam_overlay_conflict_dialog: 
   title: "注意"
   content: >-
-    启用 Hachimi GUI 时，内购功能可能无法正常工作。
+    启用 MateChimi GUI 时，内购功能可能无法正常工作。
     如果 Steam 覆盖层可以显示而且您可以正常进行内购，请忽略此消息并按「否」。
-    如果您无法进行内购，请按「是」以临时禁用 Hachimi GUI 并关闭游戏。
-    在下次启动游戏时，Hachimi GUI 将被禁用，此时您可以正常进行内购操作。
-    购买完成后，请重启游戏以重新启用 Hachimi GUI。
+    如果您无法进行内购，请按「是」以临时禁用 MateChimi GUI 并关闭游戏。
+    在下次启动游戏时，MateChimi GUI 将被禁用，此时您可以正常进行内购操作。
+    购买完成后，请重启游戏以重新启用 MateChimi GUI。
 key_names: 
   left: "左方向键"
   right: "右方向键"

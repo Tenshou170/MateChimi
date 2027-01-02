@@ -72,6 +72,7 @@ menu:
   check_for_updates: "\ue923 アップデートを確認"
   fps_text: "FPS: %{fps}"
   close_menu: "\ue5cd メニューを閉じる"
+  close_menu_label: "メニューを閉じる"
   stats_heading: "\ue473 統計"
   localize_dict_entries: "localize_dict エントリ数: %{count}"
   hashed_dict_entries: "hashed_dict エントリ数: %{count}"
@@ -140,7 +141,7 @@ notification:
 first_time_setup:
   title: "初回セットアップ"
   welcome_heading: "ようこそ"
-  welcome_content: "MateChimi がインストールされました！このウィザードで初期設定を行います。翻訳機能を使わない場合は、ダイアログを閉じるだけでスキップできます。\n\n免責事項: Hachimi（およびその後継である MateChimi）はコミュニティ主導のプロジェクトです。すべての翻訳はコミュニティの貢献者によって提供されています。Cygames, Inc. の開発・公認作品ではなく、ゲームの利用規約に違反します。続行することで、自己の責任において使用することに同意したものとみなされます。"
+  welcome_content: "MateChimi がインストールされました！このウィザードで初期設定を行います。翻訳機能を使わない場合は、ダイアログを閉じるだけでスキップできます。\n\n免責事項: MateChimi は、オリジナルプロジェクトである Hachimi の後継「Hachimi-Edge」をベースとした、コミュニティ主導の Material Design 3 テーマ版です。すべての翻訳はコミュニティの貢献者によって独自に提供されています。本ソフトウェアは Cygames, Inc. によって開発・提携・承認されたものではなく、その使用はゲームの利用規約に違反します。続行することにより、ユーザーは自己の完全な責任において本ソフトウェアを使用することを承諾するものとします。"
   translation_repo_heading: "翻訳リポジトリ"
   select_translation_repo: "翻訳リポジトリを選択："
   no_compatible_repo: "このゲームバージョンに対応した翻訳リポジトリはありません。"
@@ -176,6 +177,7 @@ tl_updater:
 
 config_editor:
   title: "設定エディター"
+  clear_search: "検索をクリア"
   general_tab: "\ue8b9 一般"
   graphics_tab: "\ueb97 グラフィック"
   gameplay_tab: "\ue30f ゲームプレイ"
@@ -189,7 +191,7 @@ config_editor:
   language: "言語"
   disable_overlay: "オーバーレイ (GUI) を無効化"
   disable_overlay_warning: >-
-    このオプションを有効にしてゲームを再起動すると、Hachimi のオーバーレイが無効化され、
+    このオプションを有効にしてゲームを再起動すると、MateChimi のオーバーレイが無効化され、
     設定エディターにアクセスできなくなります。意図した操作でない場合は、このダイアログを閉じて
     オプションを無効（オフ）のままにしてください。
   gui_scale: "オーバーレイのスケール"
@@ -211,6 +213,7 @@ config_editor:
   msaa: "ハードウェアアンチエイリアス (MSAA)"
   smaa: "ポストプロセスアンチエイリアス"
   smaa_temporal: "時間的安定化"
+  custom_bloom: "改良版ブルーム"
   final_post_preset: "強化版ファイナルポスト処理"
   final_post_preset_tip: "シャープ化、バンディング低減、色調整を軽量な1回の処理にまとめ、FPSへの影響をほとんど抑えます。\n• シャープネス強化: ゲーム本来の色を保ちながら画像をシャープにします。\n• 色彩強化: 色の鮮やかさを高め、シャープネスを少し加えます。\n• カスタム: 各スライダーを手動で調整します。"
   final_post_preset_game: "シャープネス強化"
@@ -428,6 +431,16 @@ theme_editor:
   scheme_mode: "カラースキーム"
   auto: "自動 (シードから生成)"
   manual: "手動"
+  palette_style: "パレットスタイル"
+  variant_tonal_spot: "トーナルスポット"
+  variant_neutral: "ニュートラル"
+  variant_vibrant: "ビブラント"
+  variant_expressive: "エクスプレッシブ"
+  variant_rainbow: "レインボー"
+  variant_fruit_salad: "フルーツサラダ"
+  variant_fidelity: "フィデリティ"
+  variant_content: "コンテンツ"
+  variant_monochrome: "モノクローム"
   manual_colors: "カラーの上書き"
   primary: "プライマリ"
   secondary: "セカンダリ"
@@ -436,10 +449,9 @@ theme_editor:
   on_surface: "オンサーフェス"
   transparency: "背景の透過率"
   corner_radius: "角の丸み"
-  rounding_mode: "角の丸みの対象"
-  rounding_all: "すべて (ウィンドウ、カード、ボタン)"
-  rounding_cards: "ウィンドウとカード"
-  rounding_windows: "ウィンドウのみ"
+  window_corner_radius: "ウィンドウの角の丸み"
+  card_corner_radius: "カードの角の丸み"
+  button_corner_radius: "ボタンの角の丸み"
   translucency_method: "半透明の方式"
   translucency_none: "なし"
   translucency_overlay: "フローティングカード"
@@ -469,9 +481,9 @@ updating_dialog:
 steam_overlay_conflict_dialog:
   title: "お知らせ"
   content: >-
-    Hachimi のオーバーレイが有効な場合、購入が正常に行えないことがあります。
+    MateChimi のオーバーレイが有効な場合、購入が正常に行えないことがあります。
     購入時に Steam オーバーレイが表示された場合は、このメッセージを無視して「いいえ」を
-    押してください。うまくいかない場合は「はい」を押して、一時的に Hachimi のオーバーレイを
+    押してください。うまくいかない場合は「はい」を押して、一時的に MateChimi のオーバーレイを
     無効にしてください。ゲームが終了し、次回の起動時にはオーバーレイが無効化された状態で
     起動するため、購入できるようになります。その後、ゲームを再起動すればオーバーレイを
     再度有効にできます。
