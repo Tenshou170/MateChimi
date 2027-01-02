@@ -1,55 +1,9 @@
 [advisories]
 ignore = [
-    # Crate: quick-xml
-    # Vulnerability: Quadratic run time when checking a start tag for duplicate attribute names
-    # Reason: quick-xml is only pulled in transitively by wayland-scanner (proc-macro) and zbus_xml (Unix accessibility), which are not part of our Android/Windows builds or process untrusted user input. (Note: quick-xml 0.31.0 via calamine was removed in the egui-material3 v0.0.11 update).
-    "RUSTSEC-2026-0194",
-
-    # Crate: quick-xml
-    # Vulnerability: Unbounded namespace-declaration allocation in NsReader enables memory-exhaustion denial of service
-    # Reason: Same as above.
-    "RUSTSEC-2026-0195",
-
-    # Crate: async-std
-    # Warning: unmaintained (async-std has been discontinued)
-    # Reason: Transitively brought in by dark-light v2.0.0 (used in egui-material3 for desktop color scheme detection), not active on Android/Windows production targets.
-    "RUSTSEC-2025-0052",
-
-    # Crate: paste
-    # Warning: unmaintained (paste - no longer maintained)
-    # Reason: Transitively brought in by metal (Apple macOS graphics), not part of Android or Windows builds.
-    "RUSTSEC-2024-0436",
-
     # Crate: ttf-parser
     # Warning: unmaintained (`ttf-parser` is unmaintained)
-    # Reason: Transitively used by fontdb/ab_glyph for font parsing, no active security vulnerabilities.
+    # Reason: Required transitively by egui 0.33's font stack through epaint/ab_glyph.
+    # This is an unmaintained notice, not a known security vulnerability; replacing it
+    # requires an upstream egui font-stack migration or a compatible maintained release.
     "RUSTSEC-2026-0192",
-
-    # Crate: rustybuzz
-    # Warning: unmaintained (`rustybuzz` is unmaintained)
-    # Reason: Transitively brought in by `resvg` via the `egui-material3` desktop path for host-side rendering, not part of the Android/Windows production runtime.
-    "RUSTSEC-2026-0206",
-
-    # Crate: event-listener
-    # Vulnerability: `!Send` tags can cross thread boundaries via `StackSlot` (unsound)
-    # Reason: event-listener 5.4.1 is pulled in transitively via dark-light → ashpd → zbus, and
-    # via accesskit_unix → atspi → zbus. Both paths are Linux-desktop-only (D-Bus / AT-SPI / XDG
-    # portal) and are never compiled into the Android or Windows production targets. Not exploitable
-    # in this project. Patched in >=5.4.2; will be resolved automatically when upstream updates zbus.
-    "RUSTSEC-2026-0221",
-
-    # Crate: zvariant
-    # Warning: unmaintained (merged into zbus starting with v3.0 as its zvariant module)
-    # Reason: Pulled in transitively by accesskit_unix and ashpd for Linux desktop accessibility/portal; not compiled into Windows or Android targets.
-    "RUSTSEC-2026-0370",
-
-    # Crate: zbus_names
-    # Warning: unmaintained (merged into zbus starting with v0.10 as its names module)
-    # Reason: Pulled in transitively by accesskit_unix and ashpd for Linux desktop accessibility/portal; not compiled into Windows or Android targets.
-    "RUSTSEC-2026-0371",
-
-    # Crate: zvariant_derive
-    # Warning: unmaintained (derive macros provided by zbus starting with v3.0)
-    # Reason: Pulled in transitively by accesskit_unix and ashpd for Linux desktop accessibility/portal; not compiled into Windows or Android targets.
-    "RUSTSEC-2026-0372",
 ]
