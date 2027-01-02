@@ -112,26 +112,41 @@ extern "C" fn IDXGISwapChain_Present(this: *mut c_void, sync_interval: c_uint, f
         return orig_fn(this, sync_interval, flags);
     }
 
-    // Get window size
+    // Get client area size
     let mut rect = RECT::default();
     if let Err(e) = unsafe { GetClientRect(hwnd, &mut rect) } {
         error!("Failed to get client rect: {}", e);
         return orig_fn(this, sync_interval, flags);
     }
-    let width = rect.right - rect.left;
-    let height = rect.bottom - rect.top;
+    let client_w = rect.right - rect.left;
+    let client_h = rect.bottom - rect.top;
+
+    // Query the actual DXGI swapchain backbuffer dimensions. On native Windows
+    // and Wine X11 these usually match GetClientRect, while on XWayland or
+    // native Wayland (winewayland.drv) with fractional scaling they can differ.
+    let (width, height) = unsafe {
+        match painter.swap_chain().GetDesc() {
+            Ok(desc) if desc.BufferDesc.Width > 0 && desc.BufferDesc.Height > 0 => {
+                (desc.BufferDesc.Width as i32, desc.BufferDesc.Height as i32)
+            }
+            _ => (client_w, client_h),
+        }
+    };
+    let input_scale_x = if client_w > 0 { width as f32 / client_w as f32 } else { 1.0 };
+    let input_scale_y = if client_h > 0 { height as f32 / client_h as f32 } else { 1.0 };
 
     static LAST_PRESENT_SIZE: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(-1);
     let packed = ((width as i64) << 32) | (height as i64 & 0xFFFF_FFFF);
     if crate::core::utils::size_trace::enabled() &&
         LAST_PRESENT_SIZE.swap(packed, std::sync::atomic::Ordering::Relaxed) != packed {
         crate::core::utils::size_trace::event_msg("Present.client", &format!(
-            "{}x{}", width, height
+            "backbuf={}x{} client={}x{}", width, height, client_w, client_h
         ));
     }
 
     // D3D11 supports up to 16384; cap at 8192 to avoid the default 2048 font atlas overflow.
     gui.input.max_texture_side = Some(8192);
+    gui.set_input_scale(input_scale_x, input_scale_y);
     gui.set_screen_size(width, height);
 
     // Run and render the GUI
@@ -142,10 +157,11 @@ extern "C" fn IDXGISwapChain_Present(this: *mut c_void, sync_interval: c_uint, f
             // Intercept egui telling the OS where the text cursor currently is
             if let egui::ViewportCommand::IMERect(rect) = cmd {
                 // Windows IME boxes usually look best positioned at the bottom-left of the cursor.
-                let zoom = gui.context.zoom_factor();
-                let x = rect.min.x * zoom;
-                let y = rect.max.y * zoom;
-                let y_unity = height as f32 - y;
+                let ppp = gui.context.pixels_per_point().max(0.01);
+                let (sx, sy) = gui.input_scale();
+                let x = rect.min.x * ppp / sx.max(0.01);
+                let y = rect.max.y * ppp / sy.max(0.01);
+                let y_unity = client_h as f32 - y;
                 let mut changed = false;
                 if let Ok(mut pos) = IME_COMPOSITION_POS.lock() {
                     if *pos != (x, y_unity) {

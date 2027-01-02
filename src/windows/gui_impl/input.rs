@@ -43,15 +43,19 @@ pub enum InputResult {
     Key,
 }
 
-pub fn process(input: &mut RawInput, zoom_factor: f32, umsg: u32, wparam: usize, lparam: isize) -> InputResult {
+pub fn process(input: &mut RawInput, pos_scale: Vec2, umsg: u32, wparam: usize, lparam: isize) -> InputResult {
+    let scaled_pos = |lp: isize| {
+        let p = get_pos(lp);
+        Pos2::new(p.x * pos_scale.x, p.y * pos_scale.y)
+    };
     match umsg {
         WM_MOUSEMOVE => {
-            input.events.push(Event::PointerMoved(get_pos(lparam) / zoom_factor));
+            input.events.push(Event::PointerMoved(scaled_pos(lparam)));
             InputResult::MouseMove
         }
         WM_LBUTTONDOWN | WM_LBUTTONDBLCLK => {
             input.events.push(Event::PointerButton {
-                pos: get_pos(lparam) / zoom_factor,
+                pos: scaled_pos(lparam),
                 button: PointerButton::Primary,
                 pressed: true,
                 modifiers: get_modifiers(wparam),
@@ -60,7 +64,7 @@ pub fn process(input: &mut RawInput, zoom_factor: f32, umsg: u32, wparam: usize,
         }
         WM_LBUTTONUP => {
             input.events.push(Event::PointerButton {
-                pos: get_pos(lparam) / zoom_factor,
+                pos: scaled_pos(lparam),
                 button: PointerButton::Primary,
                 pressed: false,
                 modifiers: get_modifiers(wparam),
@@ -69,7 +73,7 @@ pub fn process(input: &mut RawInput, zoom_factor: f32, umsg: u32, wparam: usize,
         }
         WM_RBUTTONDOWN | WM_RBUTTONDBLCLK => {
             input.events.push(Event::PointerButton {
-                pos: get_pos(lparam) / zoom_factor,
+                pos: scaled_pos(lparam),
                 button: PointerButton::Secondary,
                 pressed: true,
                 modifiers: get_modifiers(wparam),
@@ -78,7 +82,7 @@ pub fn process(input: &mut RawInput, zoom_factor: f32, umsg: u32, wparam: usize,
         }
         WM_RBUTTONUP => {
             input.events.push(Event::PointerButton {
-                pos: get_pos(lparam) / zoom_factor,
+                pos: scaled_pos(lparam),
                 button: PointerButton::Secondary,
                 pressed: false,
                 modifiers: get_modifiers(wparam),
@@ -87,7 +91,7 @@ pub fn process(input: &mut RawInput, zoom_factor: f32, umsg: u32, wparam: usize,
         }
         WM_MBUTTONDOWN | WM_MBUTTONDBLCLK => {
             input.events.push(Event::PointerButton {
-                pos: get_pos(lparam) / zoom_factor,
+                pos: scaled_pos(lparam),
                 button: PointerButton::Middle,
                 pressed: true,
                 modifiers: get_modifiers(wparam),
@@ -96,7 +100,7 @@ pub fn process(input: &mut RawInput, zoom_factor: f32, umsg: u32, wparam: usize,
         }
         WM_MBUTTONUP => {
             input.events.push(Event::PointerButton {
-                pos: get_pos(lparam) / zoom_factor,
+                pos: scaled_pos(lparam),
                 button: PointerButton::Middle,
                 pressed: false,
                 modifiers: get_modifiers(wparam),

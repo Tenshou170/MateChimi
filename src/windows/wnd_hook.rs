@@ -42,7 +42,7 @@ struct PendingGuiEvent {
     ime_preedit: Option<String>,
 }
 
-pub fn drain_pending_gui_events(input: &mut egui::RawInput, zoom_factor: f32) {
+pub fn drain_pending_gui_events(input: &mut egui::RawInput, pos_scale: egui::Vec2) {
     let events = match PENDING_GUI_EVENTS.lock() {
         Ok(mut q) => std::mem::take(&mut *q),
         Err(poisoned) => std::mem::take(&mut *poisoned.into_inner()),
@@ -55,7 +55,7 @@ pub fn drain_pending_gui_events(input: &mut egui::RawInput, zoom_factor: f32) {
             input.events.push(egui::Event::Ime(egui::ImeEvent::Preedit(s)));
         }
         if !ev.is_ime {
-            input::process(input, zoom_factor, ev.umsg, ev.wparam, ev.lparam);
+            input::process(input, pos_scale, ev.umsg, ev.wparam, ev.lparam);
         }
     }
 }
